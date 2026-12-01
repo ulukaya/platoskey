@@ -10,9 +10,13 @@ What it does (same rules as web/scripts/sync-registry.mjs):
 * Cards with safetensors weights, a SHA-256 and a numerical fixture become **keys** owned
   by ``--owner``, named after the card id. The local weights file is located and hashed;
   a key whose bytes do not match its card is skipped. A key is inserted as ``published``
-  only if its object is already downloadable from ``--download-origin`` with the right
-  size; otherwise it is inserted as ``pending`` and the upload command is printed. Run
-  the script again after uploading to publish it.
+  only if its object is already downloadable from ``--download-origin`` and the downloaded
+  bytes have the card's SHA-256 (a matching ``Content-Length`` proves nothing); otherwise
+  it is inserted as ``pending`` and the upload command is printed. Run the script again
+  after uploading to publish it.
+* Keys go through the ``seed_hosted_key`` database function. Seeding skips the per-user
+  daily quota but never the 8 GiB global storage breaker: a key that would cross it is
+  refused, by the same lock a push takes.
 * Every other card (a result reported without pullable weights) becomes an open
   **request**, so the board starts with real demand. Publishing a key for the same
   (track, donor, recipient) fulfils the request automatically.
@@ -21,8 +25,8 @@ Without SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or with --dry-run, it prints
 and changes nothing. ``--owner`` must already have signed in to the hub once with GitHub
 (profiles are created by the signup trigger, never by this script).
 
-Published keys are immutable: if a card changed after its key was published, the script
-reports it and leaves the row alone.
+Published keys are immutable: if a card or its weights changed after its key was
+published, the script reports it and leaves the row alone.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 import urllib.error
 import urllib.parse
@@ -42,6 +47,7 @@ REPO = Path(__file__).resolve().parents[1]
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_BYTES = 512 * 1024 * 1024
+GLOBAL_STORAGE_BYTES = 8 * 1024 * 1024 * 1024  # the breaker in supabase/migrations/0001_initial_hub.sql
 
 
 def hub_name(card_id: str) -> str:
@@ -117,14 +123,36 @@ class Rest:
         return json.loads(text) if text else None
 
 
-def object_is_served(url: str, size: int) -> bool:
-    """True when the download URL already serves exactly `size` bytes."""
+def object_is_served(url: str, size: int, sha256: str) -> bool:
+    """True only when the download URL serves exactly `size` bytes that hash to `sha256`.
+
+    The body is downloaded and hashed: whatever sits behind the URL, a key is never
+    published on the strength of a status code and a Content-Length header.
+    """
+    h = hashlib.sha256()
+    total = 0
     try:
-        request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "platoskey-seed"})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return response.status == 200 and int(response.headers.get("Content-Length") or -1) == size
+        request = urllib.request.Request(url, headers={"User-Agent": "platoskey-seed"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            if response.status != 200:
+                return False
+            while chunk := response.read(1 << 20):
+                total += len(chunk)
+                if total > size:
+                    return False
+                h.update(chunk)
     except (urllib.error.URLError, ValueError, OSError):
         return False
+    return total == size and h.hexdigest() == sha256
+
+
+def upload_command(bucket: str, sha256: str, weights: Path) -> str:
+    """The wrangler command that uploads one object, quoted so it is safe to paste into a shell."""
+    return shlex.join([
+        "npx", "wrangler", "r2", "object", "put", f"{bucket}/sha256/{sha256}.safetensors",
+        "--file", str(weights), "--content-type", "application/octet-stream", "--content-disposition", "attachment",
+        "--cache-control", "public, max-age=31536000, immutable", "--remote",
+    ])
 
 
 def main() -> int:
@@ -184,6 +212,9 @@ def main() -> int:
     print(f"hosted bytes to seed: {total} ({total / 2**20:.1f} MiB of the 8192 MiB global ceiling)")
     for problem in problems:
         print(f"  ! {problem}")
+    if total > GLOBAL_STORAGE_BYTES:
+        print("error: the registry alone is larger than the 8 GiB global storage ceiling; nothing was changed", file=sys.stderr)
+        return 1
 
     if not live:
         for key in keys:
@@ -199,40 +230,36 @@ def main() -> int:
         print(f"error: no profile for @{args.owner}. Sign in to the hub once with that GitHub account, then re-run.", file=sys.stderr)
         return 1
     owner_id = owners[0]["id"]
-    existing = {row["name"]: row for row in rest.call(
-        "GET", f"keys?owner_id=eq.{owner_id}&select=id,name,state,artifact_sha256")}
 
     uploads = []
     for key in keys:
         slug = f"{args.owner}/{key['name']}"
-        row = existing.get(key["name"])
-        served = object_is_served(key["artifact_url"], key["artifact_bytes"])
-        state = "published" if served else "pending"
-        fields = {k: key[k] for k in ("card", "artifact_sha256", "artifact_bytes", "artifact_url", "hosted")}
+        served = object_is_served(key["artifact_url"], key["artifact_bytes"], key["artifact_sha256"])
         if not served:
             uploads.append(key)
         try:
-            if row is None:
-                rest.call("POST", "keys", {"owner_id": owner_id, "name": key["name"], "state": state, **fields}, prefer="return=minimal")
-                print(f"  {state:9s} {slug} (new)")
-            elif row["state"] == "pending":
-                rest.call("PATCH", f"keys?id=eq.{row['id']}&state=eq.pending", {"state": state, **fields}, prefer="return=minimal")
-                print(f"  {state:9s} {slug}")
-            elif row["state"] == "published" and row["artifact_sha256"] == key["artifact_sha256"]:
-                # A no-op when nothing changed; the database refuses the write if the card did.
-                rest.call("PATCH", f"keys?id=eq.{row['id']}", fields, prefer="return=minimal")
-                print(f"  unchanged {slug}")
-            else:
-                problems.append(f"{slug}: already {row['state']} with different weights; publish the new key under a new name")
+            # One locked database call: the 8 GiB breaker, the name and the immutability rules
+            # are checked where the row is written. Unverified objects are never published.
+            row = rest.call("POST", "rpc/seed_hosted_key", {
+                "p_owner_id": owner_id, "p_name": key["name"], "p_card": key["card"],
+                "p_artifact_sha256": key["artifact_sha256"], "p_artifact_bytes": key["artifact_bytes"],
+                "p_artifact_url": key["artifact_url"], "p_publish": served,
+            })[0]
+            print(f"  {row['outcome'] if row['outcome'] == 'unchanged' else row['key_state']:9s} {slug}"
+                  + (" (new)" if row["outcome"] == "created" else ""))
         except RuntimeError as e:
             if "published_key_immutable" in str(e):
-                problems.append(f"{slug}: the card changed after this key was published; publish it under a new name")
+                problems.append(f"{slug}: the card or weights changed after this key was published; publish it under a new name")
+            elif "global_storage_full" in str(e):
+                problems.append(f"{slug}: refused, it would cross the 8 GiB global storage ceiling")
+            elif "name_taken" in str(e):
+                problems.append(f"{slug}: a removed key holds this name; publish it under a new name")
             else:
                 problems.append(f"{slug}: {e}")
 
     for request in requests:
         try:
-            result = rest.call("POST", "rpc/create_or_upvote_request", {"p_user_id": owner_id, **request})
+            result = rest.call("POST", "rpc/create_request_checked", {"p_user_id": owner_id, **request})
             created = bool(result and result[0].get("created"))
             print(f"  request   [{request['p_track']}] {request['p_donor_model']} -> {request['p_recipient_model']}"
                   + (" (new)" if created else ""))
@@ -240,11 +267,9 @@ def main() -> int:
             problems.append(f"request {request['p_donor_model']} -> {request['p_recipient_model']}: {e}")
 
     if uploads:
-        print("\nNot downloadable yet. Upload these objects, then run this script again to publish them:")
+        print("\nNot downloadable with the right SHA-256 yet. Upload these objects, then run this script again to publish them:")
         for key in uploads:
-            print(f"  npx wrangler r2 object put {args.public_bucket}/sha256/{key['artifact_sha256']}.safetensors"
-                  f" --file {key['weights']} --content-type application/octet-stream --content-disposition attachment"
-                  ' --cache-control "public, max-age=31536000, immutable" --remote')
+            print(f"  {upload_command(args.public_bucket, key['artifact_sha256'], key['weights'])}")
     for problem in problems:
         print(f"  ! {problem}", file=sys.stderr)
     return 1 if problems else 0

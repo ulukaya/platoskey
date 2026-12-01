@@ -15,7 +15,10 @@ export const BYTES_PER_DAY = 500 * 1024 * 1024;
 export const GLOBAL_STORAGE_BYTES = 8 * 1024 * 1024 * 1024;
 
 export const PRESIGN_TTL_SECONDS = 600;
-/** A pending row can be finalized for this long; Postgres stops counting it at 60 minutes. */
+/**
+ * A pending row can be finalized for this long. Postgres keeps counting it against the
+ * storage breaker for 24 hours, the lifetime of an object in the incoming bucket.
+ */
 export const RESERVATION_TTL_SECONDS = 50 * 60;
 
 export const TOKEN_TTL_DAYS = 90;

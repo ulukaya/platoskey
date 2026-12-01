@@ -28,14 +28,34 @@ export function errorResponse(error: unknown): Response {
   return json({ error: { code: 'internal_error', message: 'Internal error.' } }, 500);
 }
 
-/** Read a JSON object body, refusing anything large before and after buffering. */
+/**
+ * Read a JSON object body. Content-Length is only a hint (a chunked request has none), so
+ * the stream is read chunk by chunk and abandoned the moment it exceeds the limit.
+ */
 export async function readJsonObject(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   const type = request.headers.get('content-type') ?? '';
   if (!/^application\/json\b/i.test(type)) throw new HttpError(415, 'unsupported_media_type', 'Send application/json.');
-  const declared = Number(request.headers.get('content-length') ?? '0');
-  if (declared > maxBytes) throw new HttpError(413, 'body_too_large', `Request body exceeds ${maxBytes} bytes.`);
-  const buffer = await request.arrayBuffer();
-  if (buffer.byteLength > maxBytes) throw new HttpError(413, 'body_too_large', `Request body exceeds ${maxBytes} bytes.`);
+  const tooLarge = () => new HttpError(413, 'body_too_large', `Request body exceeds ${maxBytes} bytes.`);
+  if (Number(request.headers.get('content-length') ?? '0') > maxBytes) throw tooLarge();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      void reader.cancel().catch(() => undefined);
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  const buffer = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffer.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   let body: unknown;
   try {
     body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer));

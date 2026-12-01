@@ -5,7 +5,7 @@
 //
 // Skipped when the repository's Python environment (../.venv) is not present.
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -21,6 +21,16 @@ import { FakeDb, fakeEnv, sha256, tinyWeights } from './helpers';
 const python = fileURLToPath(new URL('../../.venv/bin/python', import.meta.url));
 const cardPath = fileURLToPath(new URL('./fixtures/tiny-key.card.json', import.meta.url));
 const run = promisify(execFile);
+
+// The copyable quickstart on /new, read from the page source so the two cannot drift apart.
+const newPage = readFileSync(new URL('../src/pages/New.tsx', import.meta.url), 'utf8');
+const quickstart = (command: string) => new RegExp(`'platoskey (${command} [^']+)'`).exec(newPage)![1].split(' ');
+
+/** Hugging Face's model API: 200 for a public model, 401 for one that does not exist. */
+const huggingFace: typeof fetch = async (input) => {
+  const model = /^https:\/\/huggingface\.co\/api\/models\/(.+)$/.exec(String(input))?.[1] ?? '';
+  return /^[\w.-]+\/[\w.-]+$/.test(model) ? Response.json({ id: model }) : new Response('{"error":"Repository not found"}', { status: 401 });
+};
 
 const readBody = async (request: IncomingMessage) => {
   const chunks: Buffer[] = [];
@@ -90,7 +100,7 @@ describe.skipIf(!existsSync(python))('Python client against the API', () => {
           body: request.method === 'GET' || request.method === 'HEAD' ? undefined : body,
         }),
         env,
-        { db, fetch: async () => Response.json({ id: 'model-exists' }) },
+        { db, fetch: huggingFace },
       );
       let text = await apiResponse.text();
       if (request.method === 'POST' && request.url === '/api/v1/keys' && apiResponse.status === 201) {
@@ -135,6 +145,38 @@ describe.skipIf(!existsSync(python))('Python client against the API', () => {
 
     const failure = await client('pull', 'cache-b').then(() => null, (error: { stderr: string }) => error);
     expect(failure?.stderr).toMatch(/KeyVerificationError: SHA256 mismatch/);
-    expect(existsSync(join(scratch, 'cache-b', 'alice', 'contract-key', 'contract-key.safetensors'))).toBe(false);
+    // The cache is <dir>/<hub origin hash>/<owner>/<name>/: nothing with content may be left anywhere under it.
+    const cached = readdirSync(join(scratch, 'cache-b'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+    expect(cached).toEqual([]);
+    expect(readdirSync(join(scratch, 'cache-a'), { recursive: true }).map(String).some((path) => path.endsWith('contract-key.safetensors'))).toBe(true);
   }, 60_000);
+
+  // Astra finding 9: the quickstart used to fit with placeholder model ids, which the hub refuses.
+  it('publishes with the exact fit and push commands the /new page tells people to copy', async () => {
+    const work = join(scratch, 'quickstart');
+    mkdirSync(work);
+    const cli = (args: string[]) => run(python, ['-m', 'platoskey.cli', ...args], {
+      cwd: work,
+      env: { ...process.env, PLATOSKEY_CONFIG_DIR: join(scratch, 'config'), NO_PROXY: '127.0.0.1', HTTP_PROXY: '', HTTPS_PROXY: '', http_proxy: '', https_proxy: '' },
+    });
+    await run(python, ['-c', `
+import numpy as np
+rng = np.random.default_rng(0)
+X = rng.standard_normal((200, 8))
+np.save("donor.npy", X)
+np.save("recipient.npy", X @ rng.standard_normal((8, 6)) + 0.01 * rng.standard_normal((200, 6)))
+`], { cwd: work });
+
+    await cli(quickstart('fit'));
+    const pushed = JSON.parse((await cli([...quickstart('push'), '--hub', hubUrl])).stdout);
+    expect(pushed).toMatchObject({ state: 'published', slug: 'alice/all-minilm-l6-v2-to-bge-base-en-v1.5-scaled_procrustes' });
+    const row = db.keys.find((key) => key.name === 'all-minilm-l6-v2-to-bge-base-en-v1.5-scaled_procrustes');
+    expect(row).toMatchObject({ state: 'published', hosted: true });
+    expect(row?.card.donor.model_id).toBe('sentence-transformers/all-MiniLM-L6-v2');
+
+    // The placeholder ids `fit` falls back to are exactly what the hub turns away.
+    await cli(['fit', '--src', 'donor.npy', '--tgt', 'recipient.npy', '--out', 'bare-key']);
+    const refused = await cli(['push', 'bare-key.card.json', '--hub', hubUrl]).then(() => null, (error: { stderr: string }) => error);
+    expect(refused?.stderr).toMatch(/not a public Hugging Face model/);
+  }, 120_000);
 });

@@ -12,6 +12,9 @@ Security properties this module is responsible for:
 * **Nothing unverified reaches the cache.** :func:`pull_key` downloads into a temporary
   directory, checks size and SHA-256 while streaming, loads the file with safetensors,
   runs the card's numerical fixture, and only then moves the files into place.
+* **One hub cannot answer for another.** The cache is namespaced by hub origin, and a
+  cached key is reused only if its weights *and* its card are exactly what the hub
+  resolves now. The same weights under a different card are a different key.
 * **Nothing unverified leaves the machine.** :func:`push_key` runs the same local
   verification before the first request.
 * **Attesting never runs a stranger's code.** :func:`attest_safety_check` refuses cards
@@ -266,12 +269,28 @@ def default_cache_dir() -> Path:
     return Path(base) if base else Path.home() / ".cache" / "platoskey" / "keys"
 
 
+def cache_namespace(hub_url: str = DEFAULT_HUB_URL) -> str:
+    """Directory name that keeps one hub's cached keys apart from every other hub's."""
+    return hashlib.sha256(hub_origin(hub_url).encode()).hexdigest()[:16]
+
+
+def _canonical_card(card: Any) -> str:
+    return json.dumps(card, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
 def pull_key(slug: str, hub_url: str = DEFAULT_HUB_URL, cache_dir: str | os.PathLike | None = None) -> LoadedKey:
     """Fetch ``owner/name`` into the cache and return the verified key.
 
     Resolve metadata, download to a temporary directory, verify SHA-256, load with
     safetensors, run the numerical fixture, then ``os.replace`` the weights and the card
-    into ``<cache_dir>/<owner>/<name>/``. On any failure the cache is left untouched.
+    into ``<cache_dir>/<origin hash>/<owner>/<name>/``. On any failure the cache is left
+    untouched.
+
+    ``owner/name`` means something only on the hub that resolved it, so each hub origin
+    has its own directory (:func:`cache_namespace`). A cached entry is returned only when
+    its weights have the SHA-256 the hub resolves now and its card is the hub's card,
+    field for field: the card carries the model revisions and the apply order, so the
+    same weights under another card must not be served from cache.
     """
     m = _SLUG_RE.fullmatch(slug)
     if not m:
@@ -292,15 +311,16 @@ def pull_key(slug: str, hub_url: str = DEFAULT_HUB_URL, cache_dir: str | os.Path
     if card["transform"].get("artifact_sha256") != sha:
         raise HubError("hub metadata and Key Card disagree about the artifact SHA256")
 
-    dest = (Path(cache_dir) if cache_dir is not None else default_cache_dir()) / owner / name
+    dest = (Path(cache_dir) if cache_dir is not None else default_cache_dir()) / cache_namespace(origin) / owner / name
     final_weights, final_card = dest / f"{name}.safetensors", dest / f"{name}.card.json"
     if final_card.exists() and final_weights.exists():
         try:
             cached = load_key(final_card, verify=True)
-            if cached.card["transform"].get("artifact_sha256") == sha and cached.sha256_ok:
+            if (cached.sha256_ok and cached.card["transform"].get("artifact_sha256") == sha
+                    and _canonical_card(cached.card) == _canonical_card(card)):
                 return cached
         except (ValueError, OSError):
-            pass  # stale or damaged cache entry: fetch it again
+            pass  # stale or damaged cache entry, or not the card the hub resolves now: fetch it again
 
     dest.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".pull-", dir=dest))

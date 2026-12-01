@@ -4,6 +4,7 @@
 
 import type { KeyCard, KeyRow } from '../../../../shared/card';
 import { HttpError } from './http';
+import { MAX_TOKENS_PER_USER } from './limits';
 
 export type Scope = 'push' | 'attest';
 
@@ -32,7 +33,7 @@ export interface KeyRecord {
   artifact_bytes: number;
   artifact_url: string;
   hosted: boolean;
-  state: 'pending' | 'published' | 'removed';
+  state: 'pending' | 'abandoned' | 'published' | 'removed';
   created_at: string;
 }
 
@@ -58,6 +59,15 @@ export interface NewPendingKey {
   hosted: boolean;
 }
 
+export interface NewToken {
+  user_id: string;
+  name: string;
+  prefix: string;
+  token_sha256: string;
+  scopes: Scope[];
+  expires_at: string;
+}
+
 export interface AttestationInput {
   key_id: string;
   user_id: string;
@@ -79,16 +89,29 @@ export interface Db {
   listKeys(filter: KeyFilter): Promise<PublishedKey[]>;
   publishedKey(owner: string, name: string): Promise<PublishedKey | null>;
   keyById(id: string): Promise<KeyRecord | null>;
-  /** Reserves quota and inserts the pending row atomically. Throws HttpError on quota or name errors. */
+  /** Throws the HttpError a push of `name` would hit right now (suspended, name taken, quota). Changes nothing. */
+  checkPushAllowed(input: { userId: string; name: string; hostedBytes: number }): Promise<void>;
+  /**
+   * Reserves quota and inserts the pending row atomically, under a new id every time: a
+   * still-pending row of the same name is marked abandoned, never reused. Throws HttpError
+   * on quota or name errors.
+   */
   createPendingKey(input: NewPendingKey): Promise<string>;
-  /** pending -> published, only for the owner and only while the reservation is fresh. */
-  publishKey(id: string, ownerId: string, reservedAfter: string): Promise<boolean>;
+  /**
+   * Records that /finalize is about to copy this reservation's upload to the public bucket,
+   * so the storage breaker keeps counting it until it is published. False unless the row
+   * is still the owner's pending reservation for exactly this artifact.
+   */
+  beginCopy(id: string, ownerId: string, sha256: string, bytes: number, at: string): Promise<boolean>;
+  /** pending -> published, only for the owner and only for exactly this artifact. */
+  publishKey(id: string, ownerId: string, sha256: string, bytes: number): Promise<boolean>;
   incrementPulls(id: string): Promise<void>;
 
-  upsertAttestation(input: AttestationInput): Promise<void>;
+  /** Returns the stored `passed`. Throws HttpError 403 if a moderator revoked this user's attestation of the key. */
+  upsertAttestation(input: AttestationInput): Promise<boolean>;
 
-  countTokens(userId: string): Promise<number>;
-  insertToken(row: { user_id: string; name: string; prefix: string; token_sha256: string; scopes: Scope[]; expires_at: string }): Promise<string>;
+  /** Counts and inserts atomically. Throws HttpError 409 at the per-user cap. */
+  createToken(row: NewToken): Promise<string>;
   deleteToken(id: string, userId: string): Promise<boolean>;
 
   createOrUpvoteRequest(input: {
@@ -116,6 +139,9 @@ const SQL_ERRORS: Record<string, [number, string]> = {
   name_taken: [409, 'You already published a key with this name. Published keys are immutable; choose a new name.'],
   invalid_reservation: [422, 'Invalid artifact size.'],
   banned: [403, 'This account is suspended.'],
+  too_many_tokens: [409, `You already have ${MAX_TOKENS_PER_USER} tokens. Revoke one first.`],
+  attestation_revoked: [403, 'A moderator revoked your attestation of this key. It cannot be resubmitted.'],
+  key_not_published: [404, 'No such key.'],
 };
 
 /** Escape a user string for use inside a PostgREST `ilike.*…*` filter. */
@@ -161,6 +187,9 @@ export function createDb(env: SupabaseEnv, fetchImpl: typeof fetch = fetch): Db 
   const first = <T>(rows: T[]): T | null => rows[0] ?? null;
   const VIEW_COLUMNS = 'id,owner,name,card,track,donor_model,recipient_model,artifact_sha256,artifact_bytes,artifact_url,hosted,pulls,created_at,reproductions_count,reproducer_handles';
   const KEY_COLUMNS = 'id,owner_id,name,card,artifact_sha256,artifact_bytes,artifact_url,hosted,state,created_at';
+  // An id is never reused, but the filter still names the artifact the caller inspected.
+  const pendingReservation = (id: string, ownerId: string, sha256: string, bytes: number) =>
+    `id=${eq(id)}&owner_id=${eq(ownerId)}&state=eq.pending&artifact_sha256=${eq(sha256)}&artifact_bytes=${eq(bytes)}`;
 
   return {
     async userIdFromJwt(jwt) {
@@ -212,6 +241,12 @@ export function createDb(env: SupabaseEnv, fetchImpl: typeof fetch = fetch): Db 
       return first(await rest<KeyRecord[]>('GET', `keys?id=${eq(id)}&select=${KEY_COLUMNS}&limit=1`));
     },
 
+    async checkPushAllowed(input) {
+      await rest('POST', 'rpc/check_push_allowed', {
+        body: { p_user_id: input.userId, p_name: input.name, p_hosted_bytes: input.hostedBytes },
+      });
+    },
+
     async createPendingKey(input) {
       return rest<string>('POST', 'rpc/create_pending_key', {
         body: {
@@ -226,12 +261,17 @@ export function createDb(env: SupabaseEnv, fetchImpl: typeof fetch = fetch): Db 
       });
     },
 
-    async publishKey(id, ownerId, reservedAfter) {
-      const rows = await rest<Array<{ id: string }>>(
-        'PATCH',
-        `keys?id=${eq(id)}&owner_id=${eq(ownerId)}&state=eq.pending&created_at=gt.${encodeURIComponent(reservedAfter)}&select=id`,
-        { body: { state: 'published' }, prefer: 'return=representation' },
-      );
+    async beginCopy(id, ownerId, sha256, bytes, at) {
+      const rows = await rest<Array<{ id: string }>>('PATCH', `keys?${pendingReservation(id, ownerId, sha256, bytes)}&select=id`, {
+        body: { copy_started_at: at }, prefer: 'return=representation',
+      });
+      return rows.length === 1;
+    },
+
+    async publishKey(id, ownerId, sha256, bytes) {
+      const rows = await rest<Array<{ id: string }>>('PATCH', `keys?${pendingReservation(id, ownerId, sha256, bytes)}&select=id`, {
+        body: { state: 'published' }, prefer: 'return=representation',
+      });
       return rows.length === 1;
     },
 
@@ -240,21 +280,32 @@ export function createDb(env: SupabaseEnv, fetchImpl: typeof fetch = fetch): Db 
     },
 
     async upsertAttestation(input) {
-      await rest('POST', 'attestations?on_conflict=key_id,user_id', {
-        // A repeat attestation replaces the earlier one (and clears any revocation of it).
-        body: { ...input, created_at: new Date().toISOString(), revoked_at: null },
-        prefer: 'resolution=merge-duplicates,return=minimal',
+      // A repeat attestation replaces the earlier one; the function refuses if that one was revoked.
+      return rest<boolean>('POST', 'rpc/upsert_attestation_checked', {
+        body: {
+          p_key_id: input.key_id,
+          p_user_id: input.user_id,
+          p_artifact_sha256: input.artifact_sha256,
+          p_score: input.score,
+          p_passed: input.passed,
+          p_n_eval: input.n_eval,
+          p_evaluator: input.evaluator,
+          p_env: input.env,
+        },
       });
     },
 
-    async countTokens(userId) {
-      const rows = await rest<Array<{ id: string }>>('GET', `api_tokens?user_id=${eq(userId)}&select=id`);
-      return rows.length;
-    },
-
-    async insertToken(row) {
-      const rows = await rest<Array<{ id: string }>>('POST', 'api_tokens?select=id', { body: row, prefer: 'return=representation' });
-      return rows[0].id;
+    async createToken(row) {
+      return rest<string>('POST', 'rpc/create_api_token_checked', {
+        body: {
+          p_user_id: row.user_id,
+          p_name: row.name,
+          p_prefix: row.prefix,
+          p_token_sha256: row.token_sha256,
+          p_scopes: row.scopes,
+          p_expires_at: row.expires_at,
+        },
+      });
     },
 
     async deleteToken(id, userId) {
@@ -265,7 +316,7 @@ export function createDb(env: SupabaseEnv, fetchImpl: typeof fetch = fetch): Db 
     },
 
     async createOrUpvoteRequest(input) {
-      const rows = await rest<Array<{ request_id: string; created: boolean }>>('POST', 'rpc/create_or_upvote_request', {
+      const rows = await rest<Array<{ request_id: string; created: boolean }>>('POST', 'rpc/create_request_checked', {
         body: {
           p_user_id: input.userId,
           p_track: input.track,

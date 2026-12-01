@@ -29,10 +29,19 @@ pip install -e packages/platoskey
 platoskey verify registry/cards/<card>.card.json
 
 # Run an LLM factual-swap evaluation (with leak + outlier filters & controls)
-platoskey eval-llm --donor Qwen/Qwen2.5-1.5B --recipient Qwen/Qwen2.5-0.5B --regime base_to_base
+platoskey eval-llm \
+  --donor Qwen/Qwen2.5-1.5B \
+  --recipient Qwen/Qwen2.5-0.5B \
+  --regime base_to_base \
+  --out-dir ./runs/qwen-gate
 
 # Run an untouched-index query-mapping embedding migration eval on BEIR
-platoskey eval-embeddings --donor intfloat/e5-large-v2 --recipient BAAI/bge-base-en-v1.5 --direction query_to_old_index --dataset scifact
+platoskey eval-embeddings \
+  --old-model intfloat/e5-large-v2 \
+  --new-model BAAI/bge-base-en-v1.5 \
+  --direction query_to_old_index \
+  --dataset scifact \
+  --out-dir ./runs/e5-bge-query
 ```
 
 ## Prior art & ecosystem

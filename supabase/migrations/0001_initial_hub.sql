@@ -12,7 +12,14 @@
 --   per user, rolling 24 h:  5 pushes, 500 MiB hosted            (524288000 bytes)
 --   global hosted storage:   8 GiB circuit breaker               (8589934592 bytes)
 --   single artifact:         512 MiB                             (536870912 bytes)
---   pending reservation:     counts against the breaker for 1 hour, then lapses
+--   unpublished reservation: counts against the breaker for 24 hours (the lifetime of an
+--                            object in the incoming bucket), and for good once /finalize
+--                            has started copying it to the public bucket
+--   per user:                10 access tokens, 20 new requests per rolling 24 h
+--
+-- Reservation ids are never reused. Pushing a name again while it is still pending marks
+-- the old row 'abandoned' (it keeps counting against quota and breaker) and inserts a row
+-- with a fresh id, so an id always denotes one (owner, name, card, artifact).
 
 create schema if not exists extensions;
 create extension if not exists citext with schema extensions;
@@ -45,7 +52,7 @@ create table public.keys (
   state text not null default 'pending',
   pulls bigint not null default 0,
   created_at timestamptz not null default now(),
-  unique (owner_id, name),
+  copy_started_at timestamptz,                       -- set by /finalize before it copies to the public bucket
   constraint keys_name_format check (name ~ '^[a-z0-9][a-z0-9._-]{2,63}$' and name !~ '\.json$'),
   constraint keys_card_shape check (
     jsonb_typeof(card) = 'object'
@@ -57,9 +64,11 @@ create table public.keys (
   constraint keys_sha256_format check (artifact_sha256 ~ '^[0-9a-f]{64}$'),
   constraint keys_bytes_range check (artifact_bytes between 1 and 536870912),
   constraint keys_url_https check (artifact_url ~ '^https://[^[:space:]]+$' and length(artifact_url) <= 1000),
-  constraint keys_state check (state in ('pending', 'published', 'removed')),
+  constraint keys_state check (state in ('pending', 'abandoned', 'published', 'removed')),
   constraint keys_pulls_nonneg check (pulls >= 0)
 );
+-- One live key per (owner, name). Abandoned reservations keep their name for accounting only.
+create unique index keys_owner_name_live on public.keys (owner_id, name) where state <> 'abandoned';
 create index keys_pair_idx on public.keys (track, lower(donor_model), lower(recipient_model)) where state = 'published';
 create index keys_owner_created_idx on public.keys (owner_id, created_at);
 
@@ -151,7 +160,8 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ---------------------------------------------------------------------------
--- Keys: published rows are immutable; publishing fulfils matching requests.
+-- Keys: a row's identity never changes, published rows are immutable, and publishing
+-- fulfils matching requests.
 -- ---------------------------------------------------------------------------
 
 create function public.keys_guard_published() returns trigger
@@ -160,15 +170,21 @@ begin
   if old.state = 'removed' and new.state <> 'removed' then
     raise exception 'removed_key_is_final';
   end if;
-  if old.state = 'published' then
-    if new.state = 'pending' then
-      raise exception 'published_key_immutable';
-    end if;
-    if (new.owner_id, new.name, new.card, new.artifact_sha256, new.artifact_bytes, new.artifact_url, new.hosted, new.created_at)
-       is distinct from
-       (old.owner_id, old.name, old.card, old.artifact_sha256, old.artifact_bytes, old.artifact_url, old.hosted, old.created_at) then
-      raise exception 'published_key_immutable';
-    end if;
+  if old.state = 'abandoned' and new.state <> 'abandoned' then
+    raise exception 'abandoned_key_is_final';
+  end if;
+  if old.state = 'published' and new.state not in ('published', 'removed') then
+    raise exception 'published_key_immutable';
+  end if;
+  -- What an id stands for is fixed at insert, in every state: /finalize inspects an upload
+  -- against the row it read, so nothing may swap the card or the artifact underneath it.
+  if (new.owner_id, new.name, new.card, new.artifact_sha256, new.artifact_bytes, new.artifact_url, new.hosted)
+     is distinct from
+     (old.owner_id, old.name, old.card, old.artifact_sha256, old.artifact_bytes, old.artifact_url, old.hosted) then
+    raise exception '%', case when old.state = 'published' then 'published_key_immutable' else 'reservation_immutable' end;
+  end if;
+  if old.state = 'published' and new.created_at is distinct from old.created_at then
+    raise exception 'published_key_immutable';
   end if;
   return new;
 end $$;
@@ -202,8 +218,9 @@ create trigger keys_sync_requests
 -- ---------------------------------------------------------------------------
 
 -- A reproduction counts only when it passed, is not revoked, was not made by the key's
--- owner, and comes from a GitHub account at least 30 days old. The owner filter lives
--- here as well as in the API so a self-attestation cannot count even if the API has a bug.
+-- owner, comes from a GitHub account at least 30 days old, and evaluated at least as many
+-- examples as the card reports. The owner and n_eval filters live here as well as in the
+-- API so such an attestation cannot count even if the API has a bug.
 create view public.published_keys_with_stats with (security_invoker = true) as
 select
   k.id,
@@ -236,6 +253,9 @@ left join lateral (
     and ap.github_created_at <= now() - interval '30 days'
     and ap.banned_at is null
     and att.artifact_sha256 = k.artifact_sha256
+    and att.n_eval >= coalesce(
+      case when jsonb_typeof(k.card -> 'evaluation' -> 'n_eval') = 'number'
+           then (k.card -> 'evaluation' ->> 'n_eval')::numeric end, 0)
 ) s on true
 where k.state = 'published' and p.banned_at is null;
 
@@ -249,7 +269,10 @@ select
   r.source_url,
   r.created_at,
   ap.handle::text as author,
-  (select count(*)::integer from public.request_votes v where v.request_id = r.id) as votes,
+  (select count(*)::integer
+     from public.request_votes v
+     join public.profiles vp on vp.id = v.user_id
+    where v.request_id = r.id and vp.banned_at is null) as votes,
   fp.handle::text as fulfilled_owner,
   fk.name as fulfilled_name
 from public.requests r
@@ -262,6 +285,22 @@ where ap.banned_at is null;
 -- Upload quota and the global storage circuit breaker
 -- ---------------------------------------------------------------------------
 
+-- Bytes the breaker holds against the 8 GiB ceiling: every published hosted key, plus
+-- every unpublished reservation (pending or abandoned) that can still have an object
+-- behind it. That is 24 hours for the incoming bucket (its lifecycle rule deletes objects
+-- after one day), and without limit once /finalize has started the copy to the public
+-- bucket, which has no lifecycle rule (see "Reclaiming storage" in the deploy guide).
+create function public.hosted_bytes_counted(p_exclude uuid default null) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum(k.artifact_bytes), 0)::bigint
+    from public.keys k
+   where k.hosted
+     and k.id is distinct from p_exclude
+     and (k.state = 'published'
+          or (k.state in ('pending', 'abandoned')
+              and (k.created_at > now() - interval '24 hours' or k.copy_started_at is not null)));
+$$;
+
 -- Raises unless p_user_id may reserve p_bytes more hosted storage right now. Takes a
 -- transaction-scoped advisory lock, so a caller that inserts its keys row in the same
 -- transaction (see create_pending_key) cannot race another reservation.
@@ -270,7 +309,6 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_pushes integer;
   v_user_bytes bigint;
-  v_global_bytes bigint;
 begin
   if p_user_id is null or p_bytes is null or p_bytes < 0 or p_bytes > 536870912 then
     raise exception 'invalid_reservation';
@@ -278,18 +316,13 @@ begin
 
   perform pg_advisory_xact_lock(hashtext('platoskey.upload_quota'));
 
-  -- Global circuit breaker first: published objects plus reservations that can still be
-  -- finalized may never exceed 8 GiB, whoever is asking.
-  select coalesce(sum(k.artifact_bytes), 0)
-    into v_global_bytes
-    from public.keys k
-   where k.hosted
-     and (k.state = 'published' or (k.state = 'pending' and k.created_at > now() - interval '1 hour'));
-
-  if v_global_bytes + p_bytes > 8589934592 then
+  -- Global circuit breaker first, whoever is asking.
+  if public.hosted_bytes_counted() + p_bytes > 8589934592 then
     raise exception 'global_storage_full';
   end if;
 
+  -- Every row created in the window is a push, whatever became of it: pending, abandoned
+  -- (replaced by a later push of the same name), published or removed.
   select count(*), coalesce(sum(k.artifact_bytes) filter (where k.hosted), 0)
     into v_pushes, v_user_bytes
     from public.keys k
@@ -303,9 +336,25 @@ begin
   end if;
 end $$;
 
--- Reserve quota and create (or replace) the caller's pending row in one transaction.
--- Re-pushing a name that is still pending reuses the row id, so the upload always lands
--- on the same incoming object and an abandoned push cannot multiply stored bytes.
+-- Raises unless p_user_id could push p_name with p_hosted_bytes of hosted storage right
+-- now. Changes nothing: the API calls it before any outbound request (Hugging Face), and
+-- create_pending_key calls it again under the lock it inserts with.
+create function public.check_push_allowed(p_user_id uuid, p_name text, p_hosted_bytes bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.profiles p where p.id = p_user_id and p.banned_at is not null) then
+    raise exception 'banned';
+  end if;
+  if exists (select 1 from public.keys k
+              where k.owner_id = p_user_id and k.name = p_name and k.state in ('published', 'removed')) then
+    raise exception 'name_taken';
+  end if;
+  perform public.reserve_upload_quota(p_user_id, p_hosted_bytes);
+end $$;
+
+-- Reserve quota and create the caller's pending row in one transaction. Re-pushing a name
+-- that is still pending abandons the old reservation and inserts a new row with a new id:
+-- the old id can never be finalized again, and its bytes keep counting until they lapse.
 create function public.create_pending_key(
   p_user_id uuid,
   p_name text,
@@ -318,30 +367,78 @@ create function public.create_pending_key(
 language plpgsql security definer set search_path = '' as $$
 declare
   v_id uuid;
-  v_state text;
 begin
-  if exists (select 1 from public.profiles p where p.id = p_user_id and p.banned_at is not null) then
-    raise exception 'banned';
-  end if;
+  perform pg_advisory_xact_lock(hashtext('platoskey.upload_quota'));
+  perform public.check_push_allowed(p_user_id, p_name, case when p_hosted then p_artifact_bytes else 0 end);
 
+  update public.keys k set state = 'abandoned'
+   where k.owner_id = p_user_id and k.name = p_name and k.state = 'pending';
+
+  insert into public.keys (owner_id, name, card, artifact_sha256, artifact_bytes, artifact_url, hosted, state)
+  values (p_user_id, p_name, p_card, p_artifact_sha256, p_artifact_bytes, p_artifact_url, p_hosted, 'pending')
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- Operator seeding (supabase/seed_from_registry.py). It skips the per-user daily quota,
+-- never the global breaker, and follows the same rules as a push: ids are not reused and
+-- published keys are immutable. Running it again with the same input changes nothing.
+create function public.seed_hosted_key(
+  p_owner_id uuid,
+  p_name text,
+  p_card jsonb,
+  p_artifact_sha256 text,
+  p_artifact_bytes bigint,
+  p_artifact_url text,
+  p_publish boolean
+) returns table (key_id uuid, key_state text, outcome text)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_old public.keys%rowtype;
+  v_same boolean := false;
+  v_id uuid;
+  v_state text := case when p_publish then 'published' else 'pending' end;
+begin
   perform pg_advisory_xact_lock(hashtext('platoskey.upload_quota'));
 
-  select k.id, k.state into v_id, v_state
-    from public.keys k where k.owner_id = p_user_id and k.name = p_name;
-  if v_state in ('published', 'removed') then
-    raise exception 'name_taken';
-  end if;
-  if v_id is not null then
-    delete from public.keys k where k.id = v_id;
-  else
-    v_id := gen_random_uuid();
+  select * into v_old
+    from public.keys k where k.owner_id = p_owner_id and k.name = p_name and k.state <> 'abandoned';
+  if v_old.id is not null then
+    v_same := v_old.hosted and v_old.card = p_card and v_old.artifact_sha256 = p_artifact_sha256
+              and v_old.artifact_bytes = p_artifact_bytes and v_old.artifact_url = p_artifact_url;
+    if v_old.state = 'removed' then
+      raise exception 'name_taken';
+    end if;
+    if v_old.state = 'published' then
+      if not v_same then
+        raise exception 'published_key_immutable';
+      end if;
+      return query select v_old.id, 'published'::text, 'unchanged'::text;
+      return;
+    end if;
+    if v_same and not p_publish then
+      return query select v_old.id, 'pending'::text, 'unchanged'::text;
+      return;
+    end if;
   end if;
 
-  perform public.reserve_upload_quota(p_user_id, case when p_hosted then p_artifact_bytes else 0 end);
+  -- A pending row that is published in place is not counted twice; one that is replaced
+  -- stays counted as abandoned.
+  if public.hosted_bytes_counted(case when v_same then v_old.id end) + p_artifact_bytes > 8589934592 then
+    raise exception 'global_storage_full';
+  end if;
 
-  insert into public.keys (id, owner_id, name, card, artifact_sha256, artifact_bytes, artifact_url, hosted, state)
-  values (v_id, p_user_id, p_name, p_card, p_artifact_sha256, p_artifact_bytes, p_artifact_url, p_hosted, 'pending');
-  return v_id;
+  if v_same then
+    update public.keys k set state = 'published' where k.id = v_old.id;
+    return query select v_old.id, 'published'::text, 'published'::text;
+    return;
+  end if;
+
+  update public.keys k set state = 'abandoned' where k.id = v_old.id;
+  insert into public.keys (owner_id, name, card, artifact_sha256, artifact_bytes, artifact_url, hosted, state)
+  values (p_owner_id, p_name, p_card, p_artifact_sha256, p_artifact_bytes, p_artifact_url, true, v_state)
+  returning id into v_id;
+  return query select v_id, v_state, 'created'::text;
 end $$;
 
 create function public.increment_pulls(p_key_id uuid) returns void
@@ -350,10 +447,87 @@ language sql security definer set search_path = '' as $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- Requests: a duplicate (track, donor, recipient) is an upvote on the existing request.
+-- Attestations: one per (key, user). A repeat replaces the earlier one, unless a
+-- moderator revoked it: a revocation is final for that user and key.
 -- ---------------------------------------------------------------------------
 
-create function public.create_or_upvote_request(
+-- Returns the stored `passed`. An attestation that evaluated fewer examples than the card
+-- reports is stored but never passes, whatever the API computed.
+create function public.upsert_attestation_checked(
+  p_key_id uuid,
+  p_user_id uuid,
+  p_artifact_sha256 text,
+  p_score double precision,
+  p_passed boolean,
+  p_n_eval integer,
+  p_evaluator text,
+  p_env jsonb
+) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_required numeric;
+  v_passed boolean;
+begin
+  select case when jsonb_typeof(k.card -> 'evaluation' -> 'n_eval') = 'number'
+              then (k.card -> 'evaluation' ->> 'n_eval')::numeric end
+    into v_required
+    from public.keys k where k.id = p_key_id and k.state = 'published';
+  if not found then
+    raise exception 'key_not_published';
+  end if;
+
+  insert into public.attestations as a (key_id, user_id, artifact_sha256, score, passed, n_eval, evaluator, env)
+  values (p_key_id, p_user_id, p_artifact_sha256, p_score,
+          coalesce(p_passed, false) and p_n_eval >= coalesce(v_required, 0), p_n_eval, p_evaluator, p_env)
+  on conflict (key_id, user_id) do update
+    set artifact_sha256 = excluded.artifact_sha256, score = excluded.score, passed = excluded.passed,
+        n_eval = excluded.n_eval, evaluator = excluded.evaluator, env = excluded.env, created_at = now()
+    where a.revoked_at is null
+  returning a.passed into v_passed;
+  if not found then
+    raise exception 'attestation_revoked';
+  end if;
+  return v_passed;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Access tokens: at most 10 per user. The count and the insert share a per-user advisory
+-- lock, so concurrent requests cannot both see nine.
+-- ---------------------------------------------------------------------------
+
+create function public.create_api_token_checked(
+  p_user_id uuid,
+  p_name text,
+  p_prefix text,
+  p_token_sha256 text,
+  p_scopes text[],
+  p_expires_at timestamptz
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_id uuid;
+begin
+  perform pg_advisory_xact_lock(hashtext('platoskey.api_tokens'), hashtext(p_user_id::text));
+
+  if exists (select 1 from public.profiles p where p.id = p_user_id and p.banned_at is not null) then
+    raise exception 'banned';
+  end if;
+  if (select count(*) from public.api_tokens t where t.user_id = p_user_id) >= 10 then
+    raise exception 'too_many_tokens';
+  end if;
+
+  insert into public.api_tokens (user_id, name, prefix, token_sha256, scopes, expires_at)
+  values (p_user_id, p_name, p_prefix, p_token_sha256, p_scopes, p_expires_at)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Requests: a duplicate (track, donor, recipient) is an upvote on the existing request.
+-- The daily cap is counted under a per-user advisory lock, like the token cap.
+-- ---------------------------------------------------------------------------
+
+create function public.create_request_checked(
   p_user_id uuid,
   p_track text,
   p_donor_model text,
@@ -368,6 +542,8 @@ declare
   v_recent integer;
   v_key uuid;
 begin
+  perform pg_advisory_xact_lock(hashtext('platoskey.requests'), hashtext(p_user_id::text));
+
   if exists (select 1 from public.profiles p where p.id = p_user_id and p.banned_at is not null) then
     raise exception 'banned';
   end if;
@@ -438,6 +614,7 @@ grant select on public.profiles, public.keys, public.attestations, public.reques
 grant select on public.published_keys_with_stats, public.requests_with_votes to anon, authenticated;
 
 -- Votes: the only insertable column is request_id; user_id comes from auth.uid().
+-- Suspended accounts cannot vote, and their earlier votes are left out of the tally.
 grant insert (request_id), delete on public.request_votes to authenticated;
 
 -- Tokens: the hash column is never granted. Rows are created by the API only.
@@ -451,7 +628,9 @@ create policy keys_read          on public.keys          for select using (state
 create policy attestations_read  on public.attestations  for select using (true);
 create policy requests_read      on public.requests      for select using (true);
 create policy request_votes_read on public.request_votes for select using (true);
-create policy request_votes_vote   on public.request_votes for insert to authenticated with check (user_id = auth.uid());
+create policy request_votes_vote   on public.request_votes for insert to authenticated with check (
+  user_id = auth.uid()
+  and exists (select 1 from public.profiles p where p.id = auth.uid() and p.banned_at is null));
 create policy request_votes_unvote on public.request_votes for delete to authenticated using (user_id = auth.uid());
 create policy api_tokens_own    on public.api_tokens for select to authenticated using (user_id = auth.uid());
 create policy api_tokens_revoke on public.api_tokens for delete to authenticated using (user_id = auth.uid());
@@ -460,12 +639,22 @@ create policy api_tokens_revoke on public.api_tokens for delete to authenticated
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.keys_guard_published() from public, anon, authenticated;
 revoke all on function public.keys_sync_requests() from public, anon, authenticated;
+revoke all on function public.hosted_bytes_counted(uuid) from public, anon, authenticated;
 revoke all on function public.reserve_upload_quota(uuid, bigint) from public, anon, authenticated;
+revoke all on function public.check_push_allowed(uuid, text, bigint) from public, anon, authenticated;
 revoke all on function public.create_pending_key(uuid, text, jsonb, text, bigint, text, boolean) from public, anon, authenticated;
+revoke all on function public.seed_hosted_key(uuid, text, jsonb, text, bigint, text, boolean) from public, anon, authenticated;
 revoke all on function public.increment_pulls(uuid) from public, anon, authenticated;
-revoke all on function public.create_or_upvote_request(uuid, text, text, text, text, text) from public, anon, authenticated;
+revoke all on function public.upsert_attestation_checked(uuid, uuid, text, double precision, boolean, integer, text, jsonb) from public, anon, authenticated;
+revoke all on function public.create_api_token_checked(uuid, text, text, text, text[], timestamptz) from public, anon, authenticated;
+revoke all on function public.create_request_checked(uuid, text, text, text, text, text) from public, anon, authenticated;
 
+grant execute on function public.hosted_bytes_counted(uuid) to service_role;
 grant execute on function public.reserve_upload_quota(uuid, bigint) to service_role;
+grant execute on function public.check_push_allowed(uuid, text, bigint) to service_role;
 grant execute on function public.create_pending_key(uuid, text, jsonb, text, bigint, text, boolean) to service_role;
+grant execute on function public.seed_hosted_key(uuid, text, jsonb, text, bigint, text, boolean) to service_role;
 grant execute on function public.increment_pulls(uuid) to service_role;
-grant execute on function public.create_or_upvote_request(uuid, text, text, text, text, text) to service_role;
+grant execute on function public.upsert_attestation_checked(uuid, uuid, text, double precision, boolean, integer, text, jsonb) to service_role;
+grant execute on function public.create_api_token_checked(uuid, text, text, text, text[], timestamptz) to service_role;
+grant execute on function public.create_request_checked(uuid, text, text, text, text, text) to service_role;

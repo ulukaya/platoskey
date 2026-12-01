@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { TOKEN_RE } from '../functions/api/v1/_lib/auth';
 import { incomingObjectKey, presignUrl } from '../functions/api/v1/_lib/r2';
 import { handleApi } from '../functions/api/v1/_lib/router';
+import { SafetensorsError, validateSafetensors } from '../functions/api/v1/_lib/safetensors';
 import { createDb, likePattern } from '../functions/api/v1/_lib/supabase';
 import { attestationPassed } from '../functions/api/v1/_handlers/keys';
 import { buildSafetensors, FakeDb, fakeEnv, sha256, tinyCard, tinyWeights } from './helpers';
@@ -19,10 +20,13 @@ let bob: FakeUser;
 let background: Promise<unknown>[];
 let hfFile: Uint8Array;
 let hfLfsOid: string | null;
+/** Every URL the API fetched from the outside world during the current test. */
+let outboundCalls: string[];
 
 /** Hugging Face and GitHub, as far as the API can tell. */
 const outbound: typeof fetch = async (input, init) => {
   const url = String(input);
+  outboundCalls.push(url);
   if (url.startsWith('https://huggingface.co/api/models/') && url.includes('/revision/')) {
     return Response.json({ sha: HF_COMMIT });
   }
@@ -84,6 +88,7 @@ beforeEach(() => {
   background = [];
   hfFile = tinyWeights;
   hfLfsOid = TINY_SHA;
+  outboundCalls = [];
 });
 
 describe('authentication and scopes', () => {
@@ -148,6 +153,15 @@ describe('personal access tokens', () => {
     expect((await api('POST', '/tokens', { auth: alice.session, body: { name: 'x', scopes: [] } })).status).toBe(422);
     for (let i = 0; i < 10; i += 1) db.addToken(alice, ['push']);
     expect((await api('POST', '/tokens', { auth: alice.session, body: { name: 'x', scopes: ['push'] } })).body.error.code).toBe('too_many_tokens');
+  });
+
+  // Astra finding 7: count and insert are one database call, so parallel requests cannot all see nine.
+  it('hold the cap when requests race', async () => {
+    for (let i = 0; i < 9; i += 1) db.addToken(alice, ['push']);
+    const results = await Promise.all(Array.from({ length: 5 }, (_, i) =>
+      api('POST', '/tokens', { auth: alice.session, body: { name: `racer-${i}`, scopes: ['push'] } })));
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    expect(db.tokens.filter((token) => token.user_id === alice.profile.id)).toHaveLength(10);
   });
 });
 
@@ -294,6 +308,136 @@ describe('hosted push', () => {
   });
 });
 
+describe('finalize races', () => {
+  // The attack file: as long as the real key, but its header would never pass inspection.
+  // The attacker declares ITS hash, uploads the real key to get through the header check,
+  // and overwrites the object (the presigned URL is replayable) before the full copy.
+  const evil = tinyWeights.slice();
+  evil[8] = 0x5b; // the header JSON now opens with "[" instead of "{"
+  const evilPush = () => ({
+    artifact_sha256: sha256(evil), artifact_bytes: evil.byteLength,
+    card: { ...tinyCard(), transform: { ...tinyCard().transform, artifact_sha256: null } },
+  });
+  const isFullRead = (options?: { range?: unknown }) => !options?.range;
+
+  it('uses an attack file that inspection alone would refuse', async () => {
+    expect(evil.byteLength).toBe(tinyWeights.byteLength);
+    expect(() => validateSafetensors(evil, evil.byteLength, tinyCard())).toThrow(SafetensorsError);
+    const { finalized } = await pushAndFinalize(evil, evilPush());
+    expect([finalized.status, finalized.body.error.code]).toEqual([422, 'invalid_artifact']);
+  });
+
+  // Astra finding 1.
+  it('answers 409 and publishes nothing when the upload is swapped between the header read and the full read', async () => {
+    const created = await api('POST', '/keys', { auth: alice.session, body: pushBody(evilPush()) });
+    const incoming = incomingObjectKey(created.body.id);
+    env.INCOMING.objects.set(incoming, { bytes: tinyWeights });
+    const inspected = (await env.INCOMING.head(incoming))!.etag;
+    let fullRead: Parameters<typeof env.INCOMING.get>[1];
+    env.INCOMING.beforeGet = (_key, options) => {
+      if (isFullRead(options)) {
+        env.INCOMING.objects.set(incoming, { bytes: evil });
+        fullRead = options;
+      }
+    };
+
+    const finalized = await api('POST', `/keys/${created.body.id}/finalize`, { auth: alice.session });
+    // The full read is conditional on the ETag of the object whose header was inspected.
+    expect(fullRead?.onlyIf).toEqual({ etagMatches: inspected });
+    expect([finalized.status, finalized.body.error?.code], JSON.stringify(finalized.body)).toEqual([409, 'upload_changed']);
+    expect(env.PUBLIC.objects.size, 'nothing may reach the public bucket').toBe(0);
+    expect(db.keys.map((key) => key.state)).toEqual(['pending']);
+    expect((await api('GET', '/keys/alice/tiny-key')).status).toBe(404);
+    expect(env.INCOMING.objects.size, 'the swapped upload is deleted').toBe(0);
+  });
+
+  // R2 ETags are MD5, and MD5 collisions are cheap: the copy must also begin with the inspected header.
+  it('answers 409 and publishes nothing when the swapped file even keeps the ETag', async () => {
+    const created = await api('POST', '/keys', { auth: alice.session, body: pushBody(evilPush()) });
+    const incoming = incomingObjectKey(created.body.id);
+    env.INCOMING.objects.set(incoming, { bytes: tinyWeights, etag: 'collision' });
+    env.INCOMING.beforeGet = (_key, options) => {
+      if (isFullRead(options)) env.INCOMING.objects.set(incoming, { bytes: evil, etag: 'collision' });
+    };
+
+    const finalized = await api('POST', `/keys/${created.body.id}/finalize`, { auth: alice.session });
+    expect([finalized.status, finalized.body.error?.code], JSON.stringify(finalized.body)).toEqual([409, 'upload_changed']);
+    expect(env.PUBLIC.objects.size).toBe(0);
+    expect(db.keys.map((key) => key.state)).toEqual(['pending']);
+  });
+
+  // Astra finding 2.
+  it('answers 200 to both of two concurrent finalize calls for one upload and keeps the object', async () => {
+    const created = await api('POST', '/keys', { auth: alice.session, body: pushBody() });
+    const path = `/keys/${created.body.id}/finalize`;
+    env.INCOMING.objects.set(incomingObjectKey(created.body.id), { bytes: tinyWeights });
+    let second: Awaited<ReturnType<typeof api>> | undefined;
+    // The first call has copied the object and is about to flip the row when the second runs start to finish.
+    db.beforePublish = async () => {
+      db.beforePublish = undefined;
+      second = await api('POST', path, { auth: alice.session });
+    };
+
+    const first = await api('POST', path, { auth: alice.session });
+    expect([first.status, second?.status]).toEqual([200, 200]);
+    expect(first.body).toEqual(second?.body);
+    expect(db.keys.map((key) => key.state)).toEqual(['published']);
+    expect(env.PUBLIC.deleted).toEqual([]);
+    expect(sha256(env.PUBLIC.objects.get(`sha256/${TINY_SHA}.safetensors`)!.bytes)).toBe(TINY_SHA);
+    expect((await api('GET', '/keys/alice/tiny-key')).status).toBe(200);
+  });
+
+  it('never deletes a shared public object when a finalize loses, and never lets an abandoned id finalize its replacement', async () => {
+    // Bob's finalize is copying when Alice publishes the same bytes and Bob pushes his name again.
+    const first = await api('POST', '/keys', { auth: bob.session, body: pushBody() });
+    env.INCOMING.objects.set(incomingObjectKey(first.body.id), { bytes: tinyWeights });
+    let replacement: Awaited<ReturnType<typeof api>> | undefined;
+    env.PUBLIC.beforePut = async () => {
+      env.PUBLIC.beforePut = undefined;
+      expect((await pushAndFinalize(tinyWeights, {}, alice.session)).finalized.status).toBe(200);
+      replacement = await api('POST', '/keys', { auth: bob.session, body: pushBody() });
+    };
+
+    const lost = await api('POST', `/keys/${first.body.id}/finalize`, { auth: bob.session });
+    expect([lost.status, lost.body.error?.code], JSON.stringify(lost.body)).toEqual([409, 'not_finalizable']);
+
+    // Alice's publication is intact: the object both keys name was not deleted by the loser.
+    expect(env.PUBLIC.deleted).toEqual([]);
+    expect(sha256(env.PUBLIC.objects.get(`sha256/${TINY_SHA}.safetensors`)!.bytes)).toBe(TINY_SHA);
+    expect((await api('GET', '/keys/alice/tiny-key')).body.artifact_sha256).toBe(TINY_SHA);
+
+    // The replacement is a new reservation under a new id; the old row is kept as abandoned.
+    expect(replacement?.status).toBe(201);
+    expect(replacement?.body.id).not.toBe(first.body.id);
+    const bobs = db.keys.filter((key) => key.owner_id === bob.profile.id);
+    expect(bobs.map((key) => [key.id, key.state])).toEqual([[first.body.id, 'abandoned'], [replacement?.body.id, 'pending']]);
+    expect(bobs[0].copy_started_at, 'the breaker keeps counting a reservation whose copy started').toBeTruthy();
+
+    // The abandoned id cannot publish anything, even with an upload sitting under both ids.
+    env.INCOMING.objects.set(incomingObjectKey(first.body.id), { bytes: tinyWeights });
+    env.INCOMING.objects.set(incomingObjectKey(replacement?.body.id), { bytes: tinyWeights });
+    const stale = await api('POST', `/keys/${first.body.id}/finalize`, { auth: bob.session });
+    expect([stale.status, stale.body.error.code]).toEqual([409, 'not_finalizable']);
+    expect(db.keys.find((key) => key.id === replacement?.body.id)?.state).toBe('pending');
+
+    expect((await api('POST', `/keys/${replacement?.body.id}/finalize`, { auth: bob.session })).status).toBe(200);
+    expect(env.PUBLIC.deleted).toEqual([]);
+  });
+
+  it('refuses to copy at all once the reservation has been replaced', async () => {
+    const first = await api('POST', '/keys', { auth: alice.session, body: pushBody() });
+    env.INCOMING.objects.set(incomingObjectKey(first.body.id), { bytes: tinyWeights });
+    // The replacement lands after the header was inspected, before the copy is claimed.
+    env.INCOMING.beforeGet = async () => {
+      env.INCOMING.beforeGet = undefined;
+      await api('POST', '/keys', { auth: alice.session, body: pushBody() });
+    };
+    const lost = await api('POST', `/keys/${first.body.id}/finalize`, { auth: alice.session });
+    expect([lost.status, lost.body.error.code]).toEqual([409, 'not_finalizable']);
+    expect(env.PUBLIC.objects.size).toBe(0);
+  });
+});
+
 describe('Hugging Face link', () => {
   const link = (overrides: Record<string, unknown> = {}) => ({
     mode: 'hf_link', name: 'linked-key', card: tinyCard(),
@@ -328,6 +472,33 @@ describe('Hugging Face link', () => {
     const wrongHash = await api('POST', '/keys', { auth: alice.session, body: link() });
     expect([wrongHash.status, wrongHash.body.error.code]).toEqual([422, 'sha256_mismatch']);
     expect(db.keys).toHaveLength(0);
+  });
+
+  // Astra finding 5: an account that cannot push cannot make the hub fetch from Hugging Face.
+  it('answers 429 for an over-quota account without a single outbound request', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      expect((await api('POST', '/keys', { auth: alice.session, body: link({ name: `linked-${i}` }) })).status).toBe(201);
+    }
+    expect(outboundCalls.length).toBeGreaterThan(0);
+    outboundCalls = [];
+
+    const sixth = await api('POST', '/keys', { auth: alice.session, body: link({ name: 'linked-5' }) });
+    expect([sixth.status, sixth.body.error.code]).toEqual([429, 'quota_pushes_per_day']);
+    expect(outboundCalls).toEqual([]);
+    expect(db.keys).toHaveLength(5);
+
+    // The same holds for a hosted push, which used to look the models up first.
+    const hosted = await api('POST', '/keys', { auth: alice.session, body: pushBody({ name: 'hosted-5' }) });
+    expect([hosted.status, hosted.body.error.code]).toEqual([429, 'quota_pushes_per_day']);
+    expect(outboundCalls).toEqual([]);
+  });
+
+  it('answers 409 for a taken name without a single outbound request', async () => {
+    expect((await api('POST', '/keys', { auth: alice.session, body: link() })).status).toBe(201);
+    outboundCalls = [];
+    const again = await api('POST', '/keys', { auth: alice.session, body: link() });
+    expect([again.status, again.body.error.code]).toEqual([409, 'name_taken']);
+    expect(outboundCalls).toEqual([]);
   });
 
   it('refuses links that are not Hugging Face .safetensors files', async () => {
@@ -424,10 +595,54 @@ describe('attestations', () => {
     const card = tinyCard();
     card.evaluation.ci_95 = null;
     card.evaluation.score = 0.4;
-    expect(attestationPassed(card, 0.41)).toBe(true);
-    expect(attestationPassed(card, 0.43)).toBe(false);
+    expect(attestationPassed(card, 0.41, 100)).toBe(true);
+    expect(attestationPassed(card, 0.43, 100)).toBe(false);
     card.evaluation.score = null;
-    expect(attestationPassed(card, 0.4)).toBe(false);
+    expect(attestationPassed(card, 0.4, 100)).toBe(false);
+  });
+
+  // Astra finding 6: a moderator's revocation is final for that account and key.
+  it('refuses to resubmit an attestation a moderator revoked, and leaves it revoked', async () => {
+    expect((await attest(bob.session)).body.passed).toBe(true);
+    const revokedAt = new Date().toISOString();
+    db.attestations[0].revoked_at = revokedAt;
+    expect((await api('GET', '/keys/alice/tiny-key?peek=1')).body.reproductions_count).toBe(0);
+
+    const again = await attest(bob.session, { score: 0.91 });
+    expect([again.status, again.body.error.code]).toEqual([403, 'attestation_revoked']);
+    expect(db.attestations).toHaveLength(1);
+    expect(db.attestations[0]).toMatchObject({ revoked_at: revokedAt, score: 0.9 });
+    expect((await api('GET', '/keys/alice/tiny-key?peek=1')).body).toMatchObject({ reproductions_count: 0, reproducer_handles: [] });
+  });
+});
+
+// Astra finding 6: an attestation is bound to the size of the evaluation the card reports.
+describe('attestation n_eval', () => {
+  const sized = () => {
+    const card = tinyCard();
+    card.evaluation.n_eval = 500;
+    return card;
+  };
+  const attest = (nEval: number) => api('POST', '/keys/alice/tiny-key/attest', {
+    auth: bob.session, body: { artifact_sha256: TINY_SHA, score: 0.9, n_eval: nEval, evaluator: 'platoskey==0.1.0', env: {} },
+  });
+
+  it('cannot pass with fewer examples than the card evaluated, however good the score', async () => {
+    await pushAndFinalize(tinyWeights, { card: sized() });
+    const small = await attest(499);
+    expect([small.status, small.body.passed]).toEqual([201, false]);
+    expect(db.attestations[0]).toMatchObject({ passed: false, n_eval: 499 });
+    expect((await api('GET', '/keys/alice/tiny-key?peek=1')).body.reproductions_count).toBe(0);
+
+    const enough = await attest(500);
+    expect([enough.status, enough.body.passed]).toEqual([201, true]);
+    expect((await api('GET', '/keys/alice/tiny-key?peek=1')).body.reproductions_count).toBe(1);
+  });
+
+  it('is part of the pass rule itself', () => {
+    expect(attestationPassed(sized(), 0.9, 499)).toBe(false);
+    expect(attestationPassed(sized(), 0.9, 500)).toBe(true);
+    expect(attestationPassed(tinyCard(), 0.9, 1)).toBe(true); // a card without n_eval asks for nothing
   });
 });
 
@@ -436,7 +651,7 @@ describe('requests', () => {
     const body = { track: 'llm', donor_model: 'Qwen/Qwen2.5-7B', recipient_model: 'Qwen/Qwen2.5-0.5B', note: 'for routing', source_url: 'https://example.com/why' };
     const first = await api('POST', '/requests', { auth: alice.session, body });
     expect([first.status, first.body.created]).toEqual([201, true]);
-    const again = await api('POST', '/requests', { auth: db.addToken(bob, ['attest']), body: { ...body, donor_model: 'qwen/qwen2.5-7b' } });
+    const again = await api('POST', '/requests', { auth: db.addToken(bob, ['push']), body: { ...body, donor_model: 'qwen/qwen2.5-7b' } });
     expect([again.status, again.body.upvoted, again.body.id]).toEqual([200, true, first.body.id]);
     expect(db.requests[0].votes.size).toBe(2);
 
@@ -444,6 +659,20 @@ describe('requests', () => {
     expect((await api('POST', '/requests', { auth: alice.session, body: { ...body, source_url: 'javascript:alert(1)' } })).status).toBe(422);
     expect((await api('POST', '/requests', { auth: alice.session, body: { ...body, track: 'audio' } })).status).toBe(422);
     expect((await api('POST', '/requests', { auth: alice.session, body: { ...body, note: 'x'.repeat(281) } })).status).toBe(422);
+  });
+
+  // Astra finding 7: the board is written with a browser session or the push scope.
+  it('refuses an attest-only token, for a new request and for an upvote', async () => {
+    const body = { track: 'llm', donor_model: 'Qwen/Qwen2.5-7B', recipient_model: 'Qwen/Qwen2.5-0.5B' };
+    const attestOnly = db.addToken(bob, ['attest']);
+    const fresh = await api('POST', '/requests', { auth: attestOnly, body });
+    expect([fresh.status, fresh.body.error.code]).toEqual([403, 'insufficient_scope']);
+    expect(db.requests).toHaveLength(0);
+
+    await api('POST', '/requests', { auth: alice.session, body });
+    const upvote = await api('POST', '/requests', { auth: attestOnly, body });
+    expect([upvote.status, upvote.body.error.code]).toEqual([403, 'insufficient_scope']);
+    expect(db.requests[0].votes.size).toBe(1);
   });
 });
 
@@ -454,6 +683,40 @@ describe('request hygiene', () => {
     expect((await send({ headers: { ...headers, 'Content-Type': 'text/plain' }, body: '{}' })).status).toBe(415);
     expect((await send({ headers: { ...headers, 'Content-Type': 'application/json' }, body: '{not json' })).status).toBe(400);
     expect((await send({ headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ pad: 'x'.repeat(300_000) }) })).status).toBe(413);
+  });
+
+  // Astra finding 5: a chunked body has no Content-Length, so the cap has to hold while reading.
+  it('stops reading a chunked body without Content-Length as soon as it passes the limit', async () => {
+    const chunk = new TextEncoder().encode('x'.repeat(64 * 1024));
+    const total = 64 * 1024 * 1024;
+    let sent = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= total) return controller.close();
+        sent += chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+    const request = new Request('https://platoskey.dev/api/v1/keys', {
+      method: 'POST', headers: { Authorization: `Bearer ${alice.session}`, 'Content-Type': 'application/json' }, body, duplex: 'half',
+    } as RequestInit);
+    expect(request.headers.has('content-length')).toBe(false);
+
+    const response = await handleApi(request, env, { db, fetch: outbound });
+    expect([response.status, (await response.json() as any).error.code]).toEqual([413, 'body_too_large']);
+    // 256 KiB limit: the handler may read one chunk past it, never the other 63 MiB.
+    expect(sent).toBeLessThanOrEqual(256 * 1024 + 2 * chunk.byteLength);
+    expect(cancelled).toBe(true);
+  });
+
+  it('still reads a chunked body that fits', async () => {
+    const body = new Response(JSON.stringify(pushBody())).body!;
+    const request = new Request('https://platoskey.dev/api/v1/keys', {
+      method: 'POST', headers: { Authorization: `Bearer ${alice.session}`, 'Content-Type': 'application/json' }, body, duplex: 'half',
+    } as RequestInit);
+    expect((await handleApi(request, env, { db, fetch: outbound })).status).toBe(201);
   });
 
   it('hides internal errors', async () => {
@@ -507,5 +770,46 @@ describe('Supabase REST client', () => {
 
     await expect(client.createPendingKey({ userId: 'u', name: 'n', card: tinyCard(), sha256: TINY_SHA, bytes: 1, url: 'https://x', hosted: true }))
       .rejects.toMatchObject({ status: 507, code: 'global_storage_full' });
+  });
+
+  it('publishes by exact reservation, and sends caps and attestations through the checked functions', async () => {
+    const calls: Array<{ method: string; path: string; body: any }> = [];
+    let failWith: string | null = null;
+    const client = createDb(fakeEnv(), async (input, init) => {
+      const url = new URL(String(input));
+      calls.push({ method: init?.method ?? 'GET', path: url.pathname.replace('/rest/v1/', '') + url.search, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (failWith) return new Response(JSON.stringify({ code: 'P0001', message: failWith }), { status: 400 });
+      if (url.pathname.includes('/rpc/create_request_checked')) return Response.json([{ request_id: 'r', created: true }]);
+      return url.pathname.includes('/rpc/') ? Response.json(true) : Response.json([{ id: 'k' }]);
+    });
+    const last = () => calls[calls.length - 1];
+    const attestation = { key_id: 'k', user_id: 'u', artifact_sha256: TINY_SHA, score: 0.9, passed: true, n_eval: 300, evaluator: 'e', env: {} };
+
+    // Publish and the copy claim both name the id, the owner, the pending state and the exact artifact.
+    const reservation = `keys?id=eq.k&owner_id=eq.u&state=eq.pending&artifact_sha256=eq.${TINY_SHA}&artifact_bytes=eq.476&select=id`;
+    expect(await client.publishKey('k', 'u', TINY_SHA, 476)).toBe(true);
+    expect(last()).toEqual({ method: 'PATCH', path: reservation, body: { state: 'published' } });
+    expect(await client.beginCopy('k', 'u', TINY_SHA, 476, '2026-12-01T00:00:00.000Z')).toBe(true);
+    expect(last()).toEqual({ method: 'PATCH', path: reservation, body: { copy_started_at: '2026-12-01T00:00:00.000Z' } });
+
+    // No request ever writes revoked_at, and nothing inserts tokens or attestations directly.
+    await client.upsertAttestation(attestation);
+    expect(last().path).toBe('rpc/upsert_attestation_checked');
+    expect(JSON.stringify(last().body)).not.toContain('revoked_at');
+    await client.createToken({ user_id: 'u', name: 'n', prefix: 'plk_abcd', token_sha256: TINY_SHA, scopes: ['push'], expires_at: '2027-01-01T00:00:00Z' });
+    expect(last().path).toBe('rpc/create_api_token_checked');
+    await client.createOrUpvoteRequest({ userId: 'u', track: 'llm', donor: 'a/b', recipient: 'c/d', note: null, sourceUrl: null });
+    expect(last().path).toBe('rpc/create_request_checked');
+    await client.checkPushAllowed({ userId: 'u', name: 'n', hostedBytes: 0 });
+    expect(last()).toMatchObject({ path: 'rpc/check_push_allowed', body: { p_user_id: 'u', p_name: 'n', p_hosted_bytes: 0 } });
+    expect(calls.some((call) => call.method === 'POST' && /^(api_tokens|attestations)\b/.test(call.path))).toBe(false);
+
+    failWith = 'attestation_revoked';
+    await expect(client.upsertAttestation(attestation)).rejects.toMatchObject({ status: 403, code: 'attestation_revoked' });
+    failWith = 'too_many_tokens';
+    await expect(client.createToken({ user_id: 'u', name: 'n', prefix: 'plk_abcd', token_sha256: TINY_SHA, scopes: ['push'], expires_at: '2027-01-01T00:00:00Z' }))
+      .rejects.toMatchObject({ status: 409, code: 'too_many_tokens' });
+    failWith = 'quota_pushes_per_day';
+    await expect(client.checkPushAllowed({ userId: 'u', name: 'n', hostedBytes: 0 })).rejects.toMatchObject({ status: 429 });
   });
 });

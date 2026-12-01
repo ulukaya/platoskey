@@ -12,6 +12,8 @@ import { PRESIGN_TTL_SECONDS } from './limits';
 /** The parts of an R2 bucket binding this API uses (structurally compatible with R2Bucket). */
 export interface BucketObject {
   size: number;
+  /** Changes whenever the object is overwritten with different bytes. */
+  etag: string;
 }
 export interface BucketObjectBody extends BucketObject {
   body: ReadableStream;
@@ -19,7 +21,11 @@ export interface BucketObjectBody extends BucketObject {
 }
 export interface BucketLike {
   head(key: string): Promise<BucketObject | null>;
-  get(key: string, options?: { range?: { offset: number; length: number } }): Promise<BucketObjectBody | null>;
+  /** With `onlyIf`, an object that fails the precondition comes back without a body. */
+  get(
+    key: string,
+    options?: { range?: { offset: number; length: number }; onlyIf?: { etagMatches?: string } },
+  ): Promise<BucketObjectBody | BucketObject | null>;
   put(
     key: string,
     value: ReadableStream | ArrayBuffer | Uint8Array,

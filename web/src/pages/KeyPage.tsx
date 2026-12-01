@@ -116,7 +116,7 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
             <ExternalLink url={card.attribution.author_url}>{card.attribution.author}</ExternalLink>
             {!item.hosted && item.artifact_url && <span className="muted"> · indexed by @{item.owner}</span>}
           </dd></div>
-          <div><dt>Pulls</dt><dd className="mono">{formatCount(item.pulls)}</dd></div>
+          <div><dt>Lookups</dt><dd className="mono" title="Times the CLI resolved this key. A lookup is not a completed download.">{formatCount(item.pulls)}</dd></div>
         </dl>
       </section>
 

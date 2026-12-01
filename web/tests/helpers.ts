@@ -55,27 +55,49 @@ async function toBytes(value: ReadableStream | ArrayBuffer | Uint8Array): Promis
   return new Uint8Array(await new Response(value).arrayBuffer());
 }
 
+export interface FakeObject {
+  bytes: Uint8Array;
+  httpMetadata?: Record<string, string | undefined>;
+  /** Overrides the content-derived ETag (two different files with one ETag: an MD5 collision). */
+  etag?: string;
+}
+
 export class FakeBucket implements BucketLike {
-  readonly objects = new Map<string, { bytes: Uint8Array; httpMetadata?: Record<string, string | undefined> }>();
+  readonly objects = new Map<string, FakeObject>();
+  /** Every key passed to delete(), in order. */
+  readonly deleted: string[] = [];
+  /** Test hooks, run at the start of the call: the place to act "between" two steps of a handler. */
+  beforeGet?: (key: string, options?: Parameters<BucketLike['get']>[1]) => void | Promise<void>;
+  beforePut?: (key: string) => void | Promise<void>;
+
+  /** Like R2: the MD5 of the content for a single-part upload. */
+  private etag(object: FakeObject) {
+    return object.etag ?? createHash('md5').update(object.bytes).digest('hex');
+  }
 
   async head(key: string) {
     const object = this.objects.get(key);
-    return object ? { size: object.bytes.byteLength } : null;
+    return object ? { size: object.bytes.byteLength, etag: this.etag(object) } : null;
   }
 
-  async get(key: string, options?: { range?: { offset: number; length: number } }) {
+  async get(key: string, options?: Parameters<BucketLike['get']>[1]) {
+    await this.beforeGet?.(key, options);
     const object = this.objects.get(key);
     if (!object) return null;
+    const meta = { size: object.bytes.byteLength, etag: this.etag(object) };
+    // R2 answers a failed precondition with the object's metadata and no body.
+    if (options?.onlyIf?.etagMatches !== undefined && options.onlyIf.etagMatches !== meta.etag) return meta;
     const { offset, length } = options?.range ?? { offset: 0, length: object.bytes.byteLength };
     const slice = object.bytes.slice(offset, offset + length);
     return {
-      size: object.bytes.byteLength,
+      ...meta,
       body: new Response(slice).body as ReadableStream,
       arrayBuffer: async () => slice.buffer as ArrayBuffer,
     };
   }
 
   async put(key: string, value: ReadableStream | ArrayBuffer | Uint8Array, options?: Parameters<BucketLike['put']>[2]) {
+    await this.beforePut?.(key);
     const bytes = await toBytes(value);
     if (options?.sha256 && sha256(bytes) !== options.sha256) {
       throw new Error('put: The SHA-256 checksum you specified did not match what we received.');
@@ -84,6 +106,7 @@ export class FakeBucket implements BucketLike {
   }
 
   async delete(key: string) {
+    this.deleted.push(key);
     this.objects.delete(key);
   }
 }
@@ -98,10 +121,12 @@ export class FakeDb implements Db {
   readonly profiles = new Map<string, Profile>();
   readonly sessions = new Map<string, string>();
   readonly tokens: Array<TokenRecord & { name: string; prefix: string; token_sha256: string }> = [];
-  readonly keys: Array<KeyRecord & { pulls: number }> = [];
-  readonly attestations: AttestationInput[] = [];
+  readonly keys: Array<KeyRecord & { pulls: number; copy_started_at?: string }> = [];
+  readonly attestations: Array<AttestationInput & { revoked_at?: string }> = [];
   readonly requests: Array<{ id: string; track: string; donor: string; recipient: string; votes: Set<string> }> = [];
   now: () => Date = () => new Date();
+  /** Test hook, run before publishKey touches the row. */
+  beforePublish?: (id: string) => void | Promise<void>;
 
   addUser(handle: string, githubId: number, accountAgeDays: number | null = 400): FakeUser {
     const profile: Profile = {
@@ -135,7 +160,7 @@ export class FakeDb implements Db {
   private published(key: KeyRecord & { pulls: number }): PublishedKey {
     const owner = this.profiles.get(key.owner_id)!;
     const reproducers = this.attestations
-      .filter((a) => a.key_id === key.id && a.passed && a.user_id !== key.owner_id)
+      .filter((a) => a.key_id === key.id && a.passed && !a.revoked_at && a.user_id !== key.owner_id)
       .map((a) => this.profiles.get(a.user_id)!.handle);
     return {
       id: key.id, owner: owner.handle, name: key.name, card: key.card, track: key.card.track,
@@ -160,13 +185,23 @@ export class FakeDb implements Db {
   }
   async keyById(id: string) { return this.keys.find((key) => key.id === id) ?? null; }
 
+  // The rules of check_push_allowed / create_pending_key in the migration: a published or
+  // removed name is taken, and every row of the last day is a push, abandoned ones included.
+  async checkPushAllowed(input: Parameters<Db['checkPushAllowed']>[0]) {
+    if (this.profiles.get(input.userId)?.banned_at) throw new HttpError(403, 'banned', 'This account is suspended.');
+    const mine = this.keys.filter((key) => key.owner_id === input.userId);
+    if (mine.some((key) => key.name === input.name && (key.state === 'published' || key.state === 'removed'))) {
+      throw new HttpError(409, 'name_taken', 'name taken');
+    }
+    if (mine.length >= 5) throw new HttpError(429, 'quota_pushes_per_day', 'Daily push limit reached (5 pushes per 24 hours).');
+  }
+
   async createPendingKey(input: Parameters<Db['createPendingKey']>[0]) {
-    const existing = this.keys.find((key) => key.owner_id === input.userId && key.name === input.name);
-    if (existing && existing.state !== 'pending') throw new HttpError(409, 'name_taken', 'name taken');
-    const others = this.keys.filter((key) => key.owner_id === input.userId && key !== existing);
-    if (others.length >= 5) throw new HttpError(429, 'quota_pushes_per_day', 'Daily push limit reached (5 pushes per 24 hours).');
-    if (existing) this.keys.splice(this.keys.indexOf(existing), 1);
-    const id = existing?.id ?? randomUUID();
+    await this.checkPushAllowed({ userId: input.userId, name: input.name, hostedBytes: input.hosted ? input.bytes : 0 });
+    for (const key of this.keys) {
+      if (key.owner_id === input.userId && key.name === input.name && key.state === 'pending') key.state = 'abandoned';
+    }
+    const id = randomUUID();
     this.keys.push({
       id, owner_id: input.userId, name: input.name, card: input.card, artifact_sha256: input.sha256,
       artifact_bytes: input.bytes, artifact_url: input.url, hosted: input.hosted, state: 'pending',
@@ -175,23 +210,38 @@ export class FakeDb implements Db {
     return id;
   }
 
-  async publishKey(id: string, ownerId: string, reservedAfter: string) {
-    const key = this.keys.find((k) => k.id === id && k.owner_id === ownerId && k.state === 'pending' && k.created_at > reservedAfter);
-    if (!key) return false;
-    key.state = 'published';
-    return true;
+  private pendingReservation(id: string, ownerId: string, sha: string, bytes: number) {
+    return this.keys.find((k) => k.id === id && k.owner_id === ownerId && k.state === 'pending' && k.artifact_sha256 === sha && k.artifact_bytes === bytes);
+  }
+
+  async beginCopy(id: string, ownerId: string, sha: string, bytes: number, at: string) {
+    const key = this.pendingReservation(id, ownerId, sha, bytes);
+    if (key) key.copy_started_at = at;
+    return Boolean(key);
+  }
+
+  async publishKey(id: string, ownerId: string, sha: string, bytes: number) {
+    await this.beforePublish?.(id);
+    const key = this.pendingReservation(id, ownerId, sha, bytes);
+    if (key) key.state = 'published';
+    return Boolean(key);
   }
 
   async incrementPulls(id: string) { this.keys.find((key) => key.id === id)!.pulls += 1; }
 
   async upsertAttestation(input: AttestationInput) {
     const index = this.attestations.findIndex((a) => a.key_id === input.key_id && a.user_id === input.user_id);
-    if (index >= 0) this.attestations[index] = input;
-    else this.attestations.push(input);
+    if (index < 0) this.attestations.push(input);
+    else if (this.attestations[index].revoked_at) throw new HttpError(403, 'attestation_revoked', 'revoked');
+    else this.attestations[index] = input;
+    return input.passed;
   }
 
-  async countTokens(userId: string) { return this.tokens.filter((token) => token.user_id === userId).length; }
-  async insertToken(row: Parameters<Db['insertToken']>[0]) {
+  // One synchronous step, like the advisory-locked function it stands in for.
+  async createToken(row: Parameters<Db['createToken']>[0]) {
+    if (this.tokens.filter((token) => token.user_id === row.user_id).length >= 10) {
+      throw new HttpError(409, 'too_many_tokens', 'You already have 10 tokens. Revoke one first.');
+    }
     const id = randomUUID();
     this.tokens.push({ id, ...row });
     return id;

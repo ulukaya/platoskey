@@ -126,7 +126,7 @@ export function Home({ hub, search }: { hub: Hub; search: string }) {
       {keys.state === 'ready' && (rows.length ? (
         <>
           <div className="key-head" aria-hidden="true">
-            <span>Key</span><span>Score vs best baseline</span><span>Reproduced</span><span>Pulls</span>
+            <span>Key</span><span>Score vs best baseline</span><span>Reproduced</span><span>Lookups</span>
           </div>
           <ul className="key-list">{rows.map((item) => <KeyRowLink key={`${item.owner}/${item.name}`} item={item} />)}</ul>
         </>

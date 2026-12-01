@@ -34,16 +34,21 @@ export function Docs() {
       <section id="reproduced">
         <h2>What "Reproduced by N" means</h2>
         <p>
-          N people other than the key's owner ran <span className="mono">platoskey attest</span>: they pulled the same file (same SHA-256),
-          re-ran the card's evaluation on their own machine, and got a score inside the card's 95% interval
-          (or within 0.02, or 5%, of the reported score when the card has no interval).
+          N is the number of <strong>reported independent reproductions</strong>: signed claims, not server-executed proofs.
+          Each comes from a person other than the key's owner who ran <span className="mono">platoskey attest</span> and reported
+          that they pulled the same file (same SHA-256), re-ran the card's evaluation on their own machine, and got a score inside
+          the card's 95% interval (or within 0.02, or 5%, of the reported score when the card has no interval).
         </p>
         <ul>
+          <li>The hub runs no model code, so it cannot check a reported number itself. It records who reported it. Weigh who that is.</li>
           <li>Only GitHub accounts at least 30 days old count. Owners never count, and each account counts once per key.</li>
-          <li>Handles are shown, and an attestation can be revoked.</li>
-          <li>It is a signed claim, not a proof. The hub runs no model code, so it cannot check the number itself. Weigh who reproduced it.</li>
+          <li>A report counts only if it evaluated at least as many examples as the card did.</li>
+          <li>Handles are shown. A moderator can revoke a report, and a revoked report cannot be resubmitted.</li>
         </ul>
         <p>A key with no reproductions is the author's report and nothing more.</p>
+        <p>
+          The <strong>Lookups</strong> number counts how often the CLI asked the hub where a key lives. It is not a count of completed downloads.
+        </p>
       </section>
 
       <section id="security">

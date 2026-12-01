@@ -27,7 +27,7 @@ run_llm() {
     echo "[SKIP] $slug already completed"
   else
     echo "=== [LLM] $slug ($donor -> $recip | $regime) ==="
-    if "$VENV/platoskey" -v eval-llm \
+    "$VENV/platoskey" -v eval-llm \
       --donor "$donor" \
       --recipient "$recip" \
       --regime "$regime" \
@@ -37,18 +37,12 @@ run_llm() {
       --layer-stride 2 \
       --max-val-pairs 200 \
       --author "$AUTHOR" \
-      --out-dir "$out"; then
-      echo "[OK] $slug"
-    else
-      echo "[FAIL] $slug" >&2
-      return 0
-    fi
+      --out-dir "$out"
+    echo "[OK] $slug"
   fi
   for f in "$out"/*.card.json; do
     if [ -f "$f" ]; then
       "$VENV/platoskey" verify "$f"
-      cp "$f" "$CARDS/"
-      chmod 644 "$CARDS/$(basename "$f")"
     fi
   done
 }
@@ -65,7 +59,7 @@ run_emb() {
     echo "[SKIP] $slug already completed"
   else
     echo "=== [EMB] $slug ($old_m <-> $new_m | $dir | $ds) ==="
-    if "$VENV/platoskey" -v eval-embeddings \
+    "$VENV/platoskey" -v eval-embeddings \
       --old-model "$old_m" \
       --new-model "$new_m" \
       --direction "$dir" \
@@ -74,18 +68,12 @@ run_emb() {
       --n-calib 5000 \
       --author "$AUTHOR" \
       --out-dir "$out" \
-      $extra; then
-      echo "[OK] $slug"
-    else
-      echo "[FAIL] $slug" >&2
-      return 0
-    fi
+      $extra
+    echo "[OK] $slug"
   fi
   for f in "$out"/*.card.json; do
     if [ -f "$f" ]; then
       "$VENV/platoskey" verify "$f"
-      cp "$f" "$CARDS/"
-      chmod 644 "$CARDS/$(basename "$f")"
     fi
   done
 }

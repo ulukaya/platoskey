@@ -131,6 +131,14 @@ def publish(hub_server, storage, card, weights: bytes, owner="alice", name="tiny
     storage.routes[("GET", f"/sha256/{sha}.safetensors")] = lambda request: (200, {"Content-Type": "application/octet-stream"}, weights)
 
 
+def same_weights_other_card(card):
+    """The same key file under a card that pins the donor to another commit."""
+    other = json.loads(json.dumps(card))
+    other["donor"]["revision"] = COMMIT_B
+    assert other != card and other["transform"]["artifact_sha256"] == card["transform"]["artifact_sha256"]
+    return other
+
+
 def cache_files(cache: Path):
     return sorted(str(p.relative_to(cache)) for p in cache.rglob("*") if p.is_file())
 
@@ -204,9 +212,10 @@ def test_pull_key_downloads_verifies_and_caches(tmp_path, hub_server, storage):
     assert key.verified and key.sha256_ok is True and key.fixture_check.ok
     assert key.card["id"] == "tiny-key"
     assert key.apply(np.ones(6)).shape == (4,)
-    assert cache_files(cache) == ["alice/tiny-key/tiny-key.card.json", "alice/tiny-key/tiny-key.safetensors"]
-    assert Path(key.path) == cache / "alice" / "tiny-key" / "tiny-key.card.json"
-    assert (cache / "alice/tiny-key/tiny-key.safetensors").read_bytes() == weights_path.read_bytes()
+    entry = cache / hub.cache_namespace(hub_server.url) / "alice" / "tiny-key"
+    assert sorted(p for p in cache.rglob("*") if p.is_file()) == [entry / "tiny-key.card.json", entry / "tiny-key.safetensors"]
+    assert Path(key.path) == entry / "tiny-key.card.json"
+    assert (entry / "tiny-key.safetensors").read_bytes() == weights_path.read_bytes()
     assert not [p for p in cache.rglob("*") if p.name.startswith(".pull-")]
     for request in hub_server.requests + storage.requests:
         assert "authorization" not in request["headers"]
@@ -215,6 +224,64 @@ def test_pull_key_downloads_verifies_and_caches(tmp_path, hub_server, storage):
     downloads = len(storage.requests)
     again = hub.pull_key("alice/tiny-key", hub_server.url, cache)
     assert again.verified and len(storage.requests) == downloads
+
+
+def test_cache_namespace_is_one_directory_per_hub_origin():
+    assert hub.cache_namespace("https://platoskey.dev") == hub.cache_namespace("https://PLATOSKEY.dev:443/any/path")
+    namespaces = {hub.cache_namespace(url) for url in (
+        "https://platoskey.dev", "https://platoskey.dev:8443", "https://evil.example", "https://platoskey.dev.evil.example",
+        "http://localhost:8000", "http://127.0.0.1:8000")}
+    assert len(namespaces) == 6
+    assert all(len(n) == 16 and set(n) <= set("0123456789abcdef") for n in namespaces)
+
+
+def test_two_hubs_with_identical_weights_and_different_cards_never_share_a_cache_entry(tmp_path, hub_server, storage):
+    """Same slug, same bytes, same SHA-256; only the card (here: the pinned donor revision) differs."""
+    other_hub = Server()
+    try:
+        _, weights_path, card_a = make_key(tmp_path / "src")
+        card_b = same_weights_other_card(card_a)
+        weights = weights_path.read_bytes()
+        publish(hub_server, storage, card_a, weights)
+        publish(other_hub, storage, card_b, weights)
+        cache = tmp_path / "cache"
+
+        first = hub.pull_key("alice/tiny-key", hub_server.url, cache)
+        second = hub.pull_key("alice/tiny-key", other_hub.url, cache)
+
+        # Each hub's key carries that hub's card, not whichever was cached first.
+        assert first.card["donor"]["revision"] == COMMIT_A
+        assert second.card["donor"]["revision"] == COMMIT_B
+        assert hub.attest_safety_check(second.card)["donor"]["revision"] == COMMIT_B
+        assert first.path != second.path
+        assert Path(first.path).parent == cache / hub.cache_namespace(hub_server.url) / "alice" / "tiny-key"
+        assert Path(second.path).parent == cache / hub.cache_namespace(other_hub.url) / "alice" / "tiny-key"
+        assert json.loads(Path(first.path).read_text()) == card_a
+        assert json.loads(Path(second.path).read_text()) == card_b
+
+        # Both entries are warm now: pulling either again downloads nothing and still returns its own card.
+        downloads = len(storage.requests)
+        assert hub.pull_key("alice/tiny-key", hub_server.url, cache).card == card_a
+        assert hub.pull_key("alice/tiny-key", other_hub.url, cache).card == card_b
+        assert len(storage.requests) == downloads
+    finally:
+        other_hub.close()
+
+
+def test_a_cached_key_is_not_reused_when_the_hub_now_resolves_a_different_card(tmp_path, hub_server, storage):
+    """One hub, same weights: a cache hit needs the card to match too, not just the SHA-256."""
+    _, weights_path, card_a = make_key(tmp_path / "src")
+    card_b = same_weights_other_card(card_a)
+    cache = tmp_path / "cache"
+    publish(hub_server, storage, card_a, weights_path.read_bytes())
+    assert hub.pull_key("alice/tiny-key", hub_server.url, cache).card["donor"]["revision"] == COMMIT_A
+
+    publish(hub_server, storage, card_b, weights_path.read_bytes())
+    downloads = len(storage.requests)
+    key = hub.pull_key("alice/tiny-key", hub_server.url, cache)
+    assert key.card == card_b and key.verified
+    assert len(storage.requests) == downloads + 1, "a card mismatch is a cache miss: fetch and verify again"
+    assert json.loads(Path(key.path).read_text()) == card_b
 
 
 def test_pull_key_rejects_sha256_mismatch(tmp_path, hub_server, storage):

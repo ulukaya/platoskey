@@ -9,10 +9,13 @@ import type { Hub } from '../hub/types';
 import { keyPath, navigate } from '../router';
 
 // Fixed text written by this site; nothing user- or author-supplied is interpolated.
+// The model ids are examples of real Hugging Face models: the hub refuses a push whose
+// card names a model it cannot find, so `fit` has to be told which two models the
+// vectors came from (its defaults are placeholders).
 const CLI_STEPS = [
   'pip install platoskey',
   'platoskey login',
-  'platoskey fit --src donor.npy --tgt recipient.npy --out my-key',
+  'platoskey fit --src donor.npy --tgt recipient.npy --out my-key --track embeddings --donor-model sentence-transformers/all-MiniLM-L6-v2 --recipient-model BAAI/bge-base-en-v1.5',
   'platoskey push my-key.card.json',
 ].join('\n');
 
@@ -174,7 +177,8 @@ export function New({ hub }: { hub: Hub }) {
         {tab === 'cli' ? (
           <>
             <p>
-              <span className="mono">fit</span> writes weights and a Key Card with a numerical fixture.{' '}
+              <span className="mono">fit</span> writes weights and a Key Card with a numerical fixture. Replace the two model ids with the
+              models your vectors came from.{' '}
               <span className="mono">push</span> verifies both locally, uploads the weights, and publishes once the hub has inspected the file.
             </p>
             <CopyBlock text={CLI_STEPS} />

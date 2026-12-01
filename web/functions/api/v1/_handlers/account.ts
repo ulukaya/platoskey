@@ -1,9 +1,9 @@
 import { httpsUrl, TRACKS } from '../../../../shared/card';
 import type { Track } from '../../../../shared/card';
-import { authenticate, mintToken, requireSession } from '../_lib/auth';
+import { authenticate, mintToken, requireScope, requireSession } from '../_lib/auth';
 import type { Ctx } from '../_lib/context';
 import { HttpError, json, readJsonObject, sha256Hex } from '../_lib/http';
-import { MAX_TOKENS_PER_USER, TOKEN_TTL_DAYS } from '../_lib/limits';
+import { TOKEN_TTL_DAYS } from '../_lib/limits';
 import type { Scope } from '../_lib/supabase';
 import { requestModel, shortText } from '../_lib/validate';
 
@@ -28,14 +28,12 @@ export async function createToken(ctx: Ctx): Promise<Response> {
   if (!scopes.length || !scopes.every((scope): scope is Scope => SCOPES.includes(scope as Scope))) {
     throw new HttpError(422, 'invalid_token_request', 'scopes must be a non-empty subset of ["push", "attest"].');
   }
-  if ((await ctx.db.countTokens(auth.userId)) >= MAX_TOKENS_PER_USER) {
-    throw new HttpError(409, 'too_many_tokens', `You already have ${MAX_TOKENS_PER_USER} tokens. Revoke one first.`);
-  }
 
   const token = mintToken();
   const expiresAt = new Date(ctx.now().getTime() + TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const prefix = token.slice(0, 12);
-  const id = await ctx.db.insertToken({
+  // The cap is counted and the row inserted in one locked database call.
+  const id = await ctx.db.createToken({
     user_id: auth.userId,
     name,
     prefix,
@@ -56,9 +54,13 @@ export async function deleteToken(ctx: Ctx, id: string): Promise<Response> {
   return json({ deleted: true });
 }
 
-/** POST /api/v1/requests: a duplicate (track, donor, recipient) becomes an upvote. */
+/**
+ * POST /api/v1/requests: a duplicate (track, donor, recipient) becomes an upvote.
+ * Browser session or a token with the `push` scope; an `attest`-only token cannot write to the board.
+ */
 export async function createRequest(ctx: Ctx): Promise<Response> {
   const auth = await authenticate(ctx.request, ctx);
+  requireScope(auth, 'push');
   const body = await readJsonObject(ctx.request, 8192);
 
   const track = body.track;
