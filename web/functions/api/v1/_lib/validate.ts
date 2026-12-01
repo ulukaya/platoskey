@@ -17,7 +17,7 @@ import { MAX_CARD_BYTES } from './limits';
 
 const STATUSES = ['verified_reproduced', 'verified_original', 'author_reported', 'failed_or_limited'] as const;
 const DIRECTIONS = ['donor_to_recipient_patch', 'query_to_old_index', 'doc_to_new_index', 'symmetric_retrieval', 'encoder_swap', 'vision_to_vision'];
-const REGIMES = ['base_to_base', 'instruct_to_instruct_raw', 'instruct_to_instruct_chat', 'base_to_instruct', 'instruct_to_base', 'out_of_domain', 'in_domain_disjoint'];
+const REGIMES = ['base_to_base', 'instruct_to_instruct_raw', 'instruct_to_instruct_chat', 'base_to_instruct', 'instruct_to_base', 'out_of_domain', 'in_domain_disjoint', 'in_domain_index_sample'];
 const VARIANTS = ['base', 'instruct', 'embedding', 'vision', 'diffusion_encoder', 'multimodal'];
 const METHODS = ['orthogonal_procrustes', 'scaled_procrustes', 'semi_orthogonal', 'ridge', 'lstsq', 'low_rank_svd', 'multi_layer_ridge', 'trained_projector', 'composed'];
 const OP_TENSOR: Record<string, string | null> = {

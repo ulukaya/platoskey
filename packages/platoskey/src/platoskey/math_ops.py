@@ -34,6 +34,7 @@ OP_TENSOR = {
     "add_mu_tgt": "mu_tgt",
     "l2_normalize_out": None,
 }
+SCALE_MODES = ("least_squares", "norm_ratio")
 _EPS = 1e-12
 
 
@@ -110,6 +111,7 @@ def fit_orthogonal_procrustes(
     scale: bool = True,
     add_target_mean: bool = True,
     rank: int | None = None,
+    scale_mode: str = "least_squares",
 ) -> FittedKey:
     """(Scaled) orthogonal / semi-orthogonal Procrustes.
 
@@ -117,15 +119,23 @@ def fit_orthogonal_procrustes(
     ``W = U V^T`` from the thin SVD ``X_c^T Y_c = U S V^T``. When ``d_x != d_y`` the
     thin SVD gives ``W`` of shape ``(d_x, d_y)`` with orthonormal columns (``d_x >= d_y``)
     or orthonormal rows (``d_x < d_y``). ``rank=k`` keeps the top-k singular directions.
-    Least-squares global scale: ``s = trace(S_k) / ||X_c W||_F^2``. This equals
-    ``trace(S) / ||X_c||_F^2`` whenever ``W W^T = I`` (``d_x <= d_y``, full rank); for
-    ``d_x > d_y`` or truncated rank the projection drops energy, so the denominator must be
-    ``||X_c W||_F^2`` to stay the least-squares optimum for the given ``W``.
+
+    ``scale_mode`` picks the global scale ``s``:
+
+    * ``"least_squares"``: ``s = trace(S_k) / ||X_c W||_F^2``. This equals
+      ``trace(S) / ||X_c||_F^2`` whenever ``W W^T = I`` (``d_x <= d_y``, full rank); for
+      ``d_x > d_y`` or truncated rank the projection drops energy, so the denominator must be
+      ``||X_c W||_F^2`` to stay the least-squares optimum for the given ``W``.
+    * ``"norm_ratio"``: ``s = ||Y_c||_F / ||X_c||_F``, the scale Plato's Key (Cheng et al., 2026)
+      uses so that mapped states keep the recipient's overall spread. It is never smaller than
+      the least-squares scale when ``d_x <= d_y``, and equal to it for an exact map.
 
     Note: for ``d_x > d_y`` the SVD solution maximises ``tr(W^T X_c^T Y_c)``, which is the
     least-squares optimum only when ``X_c^T X_c`` is isotropic (unbalanced Procrustes has no
     closed form); with ``d_x <= d_y`` it is exact.
     """
+    if scale_mode not in SCALE_MODES:
+        raise ValueError(f"scale_mode must be one of {SCALE_MODES}, got {scale_mode!r}")
     X, Y = _check_pair(X, Y)
     if normalize_in:
         X = l2_normalize(X)
@@ -142,9 +152,7 @@ def fit_orthogonal_procrustes(
     if not 1 <= k <= kmax:
         raise ValueError(f"rank must be in [1, {kmax}], got {rank}")
     W = U[:, :k] @ Vt[:k]
-    P = Xc @ W
-    denom = float(np.sum(P * P))
-    s = float(S[:k].sum() / denom) if (scale and denom > 0) else 1.0
+    s = _global_scale(Xc, Yc, W, scale_mode) if scale else 1.0
 
     tensors: dict[str, np.ndarray] = {"W": W}
     if center:
@@ -167,8 +175,19 @@ def fit_orthogonal_procrustes(
         apply_order=order,
         method=method,
         rank=k if rank is not None else None,
-        info={"singular_values_head": S[:8].tolist(), "scale": s, "d_x": d_x, "d_y": d_y, "n": X.shape[0]},
+        info={"singular_values_head": S[:8].tolist(), "scale": s, "scale_mode": scale_mode if scale else None,
+              "d_x": d_x, "d_y": d_y, "n": X.shape[0]},
     )
+
+
+def _global_scale(Xc: np.ndarray, Yc: np.ndarray, W: np.ndarray, scale_mode: str) -> float:
+    """Global scale for centred ``Xc``, ``Yc`` and a fixed ``W`` (see :func:`fit_orthogonal_procrustes`)."""
+    if scale_mode == "norm_ratio":
+        nx = float(np.linalg.norm(Xc))
+        return float(np.linalg.norm(Yc)) / nx if nx > 0 else 1.0
+    P = Xc @ W
+    denom = float(np.sum(P * P))
+    return float(np.sum(P * Yc) / denom) if denom > 0 else 1.0
 
 
 def fit_ridge(
@@ -227,13 +246,15 @@ def random_semi_orthogonal(d_x: int, d_y: int, seed: int = 42) -> np.ndarray:
     return Q if d_x >= d_y else Q.T
 
 
-def fit_random_orthogonal(d_x: int, d_y: int, seed: int = 42, X=None, Y=None) -> FittedKey:
+def fit_random_orthogonal(d_x: int, d_y: int, seed: int = 42, X=None, Y=None, scale_mode: str = "least_squares") -> FittedKey:
     """Random (semi-)orthogonal baseline.
 
     Without data: a bare ``matmul_W`` map. With ``X, Y``: the same affine wrapper as scaled
-    Procrustes (source/target means + least-squares scale for the random W), so the only
+    Procrustes (source/target means + the ``scale_mode`` scale for the random W), so the only
     difference from the fitted key is the rotation itself.
     """
+    if scale_mode not in SCALE_MODES:
+        raise ValueError(f"scale_mode must be one of {SCALE_MODES}, got {scale_mode!r}")
     W = random_semi_orthogonal(d_x, d_y, seed)
     if X is None or Y is None:
         return FittedKey(tensors={"W": W}, apply_order=["matmul_W"], method="semi_orthogonal",
@@ -242,14 +263,12 @@ def fit_random_orthogonal(d_x: int, d_y: int, seed: int = 42, X=None, Y=None) ->
     if X.shape[1] != d_x or Y.shape[1] != d_y:
         raise ValueError("X/Y dims do not match d_x/d_y")
     mu_x, mu_y = X.mean(0), Y.mean(0)
-    P = (X - mu_x) @ W
-    denom = float(np.sum(P * P))
-    s = float(np.sum(P * (Y - mu_y)) / denom) if denom > 0 else 1.0
+    s = _global_scale(X - mu_x, Y - mu_y, W, scale_mode)
     return FittedKey(
         tensors={"W": W, "mu_src": mu_x, "mu_tgt": mu_y, "scale": np.array([s])},
         apply_order=["center_src", "matmul_W", "scale", "add_mu_tgt"],
         method="scaled_procrustes",
-        info={"control": "random_orthogonal", "seed": seed, "scale": s},
+        info={"control": "random_orthogonal", "seed": seed, "scale": s, "scale_mode": scale_mode},
     )
 
 

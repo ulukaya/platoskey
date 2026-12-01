@@ -99,6 +99,22 @@ def weights_path_for(card_path: str | os.PathLike) -> Path:
 # save
 # ---------------------------------------------------------------------------
 
+def _canonical_safetensors(blob: bytes) -> bytes:
+    """Sort the header's metadata map, which safetensors writes in arbitrary order.
+
+    Without this the same tensors can serialise to different bytes, and so to different
+    SHA-256s, from one call to the next. Tensor entries and data are left untouched.
+    """
+    n = int.from_bytes(blob[:8], "little")
+    header = json.loads(blob[8:8 + n])
+    if "__metadata__" in header:
+        header["__metadata__"] = dict(sorted(header["__metadata__"].items()))
+    text = json.dumps(header, separators=(",", ":"), ensure_ascii=False).encode()
+    if len(text) > n:
+        raise ValueError("cannot canonicalise safetensors header")
+    return blob[:8] + text.ljust(n, b" ") + blob[8 + n:]
+
+
 def save_key(
     path_safetensors: str | os.PathLike,
     path_card_json: str | os.PathLike,
@@ -129,7 +145,7 @@ def save_key(
         seed=fixture_seed, matrix_orientation=orientation,
     )
     metadata = {"platoskey_card_id": str(card.get("id", "")), "schema_version": SCHEMA_VERSION}
-    blob = st_save(stored, metadata=metadata)
+    blob = _canonical_safetensors(st_save(stored, metadata=metadata))
     tr["artifact_sha256"] = hashlib.sha256(blob).hexdigest()
     if not tr.get("artifact_url"):
         tr["artifact_url"] = Path(path_safetensors).name

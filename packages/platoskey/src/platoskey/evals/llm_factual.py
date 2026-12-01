@@ -9,17 +9,25 @@ Pipeline (see :func:`run_llm_eval`):
 2. Known-fact filtering per model: greedy continuation must start with the target answer
    (case/leading-space normalised, word boundary) under the regime's prompt format.
 3. Residual-stream activations (decoder-block output, ``resid_post``) at the last token of the
-   subject span, over candidate layers (default 10%-60% depth). Extraction and patching use the
+   subject span, over candidate layers (default 0%-80% depth). Extraction and patching use the
    same forward hook, so the read point equals the write point.
 4. Massive-activation outlier filter: facts whose activation norm exceeds ``5 x median`` at any
    candidate layer of either model are excluded (optional extra ``median + k*MAD`` rule via
    ``outlier_k_mad``; the would-be 5*MAD count is always logged in ``summary.json``).
 5. Keys are fit on ``train`` (calibration) only. ``(l_donor, l_recip)`` is selected on ``val``
-   only. ``test`` is touched once, at the selected layers.
+   only: a coarse grid, then every layer around its best cells. The card records how many cells
+   tie with the pick within one standard error and whether the pick sits on the edge of the
+   searched range (:func:`select_layers`). ``test`` is touched once, at the selected layers.
 6. Test conditions on identical (A, B) pairs: ``transfer`` (mapped donor state of fact A patched
    into recipient prompt B), ``self_swap``, ``shuffled_control``, ``random_orthogonal``,
-   ``mean_key``, ``unpatched``; plus ``dark_memory_recovery`` (donor knows A, recipient does not).
+   ``mean_key``, ``unpatched``, and the key refit with the other global scale; plus
+   ``miss_recovery`` (donor knows A, recipient does not) with its own shuffled and mean-key
+   controls. ``miss_recovery`` counts every miss; it is not the "dark memory" rate of Cheng et
+   al., which first keeps only misses the recipient demonstrably stores.
    95% CIs are clustered bootstrap over the target answer of A.
+
+:func:`evaluate_llm_key` repeats step 6 for an existing key at its card's layers, without
+fitting or searching; ``platoskey reproduce`` is built on it.
 """
 
 from __future__ import annotations
@@ -39,9 +47,16 @@ import numpy as np
 
 from .. import math_ops as M
 from ..cards import build_card, endpoint, slugify
+from ..hub import attest_safety_check
 from ..io import atomic_write_bytes, atomic_write_json, save_key
+from ..reproduce import ReproduceError
 
 log = logging.getLogger("platoskey.llm")
+
+# Written to every card as ``protocol.harness``; evaluate_llm_key repeats only this protocol.
+HARNESS = "platoskey.llm_factual/2"
+_COMMIT = re.compile(r"^[0-9a-f]{40}$")
+_DATASET_SOURCES = {"platoskey/curated-wikidata-facts-v0": "curated"}
 
 REGIME_FORMATS = {
     "base_to_base": ("raw", "raw"),
@@ -307,6 +322,25 @@ def pick_dtype(device: str, dtype: str = "auto"):
             "float32": torch.float32, "fp32": torch.float32}[dtype]
 
 
+def resolved_revision(model_id: str, revision: str | None = None) -> str | None:
+    """Commit SHA of the Hugging Face snapshot that ``from_pretrained(model_id, revision=revision)`` reads.
+
+    ``None`` when the model did not come from the Hub cache (a local directory, an in-memory model).
+    """
+    if revision and _COMMIT.fullmatch(revision):
+        return revision
+    try:
+        from huggingface_hub import try_to_load_from_cache
+
+        for name in ("config.json", "modules.json"):
+            path = try_to_load_from_cache(model_id, name, revision=revision)
+            if isinstance(path, str) and _COMMIT.fullmatch(Path(path).parent.name):
+                return Path(path).parent.name
+    except (ImportError, ValueError, OSError):
+        pass
+    return None
+
+
 def find_decoder_layers(model) -> list:
     import torch.nn as nn
 
@@ -333,13 +367,14 @@ def find_decoder_layers(model) -> list:
 class LM:
     """Thin wrapper: prompt formatting, subject-token location, hooked extraction/patching, greedy decode."""
 
-    def __init__(self, model, tokenizer, model_id: str = "model", device: str = "cpu"):
+    def __init__(self, model, tokenizer, model_id: str = "model", device: str = "cpu", revision: str | None = None):
         import torch
 
         self.torch = torch
         self.model = model.eval()
         self.tok = tokenizer
         self.model_id = model_id
+        self.revision = revision
         self.device = device
         self.layers = find_decoder_layers(model)
         self.n_layers = len(self.layers)
@@ -355,16 +390,19 @@ class LM:
         self._cache_kw = "cache" if "cache" in params else "past_key_values"
 
     @classmethod
-    def from_pretrained(cls, model_id: str, device: str = "auto", dtype: str = "auto", revision: str | None = None):
+    def from_pretrained(cls, model_id: str, device: str = "auto", dtype: str = "auto", revision: str | None = None,
+                        use_safetensors: bool | None = None, trust_remote_code: bool = False):
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         device = pick_device(device)
         tdtype = pick_dtype(device, dtype)
-        tok = AutoTokenizer.from_pretrained(model_id, revision=revision)
+        tok = AutoTokenizer.from_pretrained(model_id, revision=revision, trust_remote_code=trust_remote_code)
         if not getattr(tok, "is_fast", False):
             raise RuntimeError(f"{model_id}: a fast tokenizer (offset mapping) is required")
-        model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, dtype=tdtype).to(device)
-        return cls(model, tok, model_id=model_id, device=device)
+        weights = {} if use_safetensors is None else {"use_safetensors": use_safetensors}
+        model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, dtype=tdtype,
+                                                     trust_remote_code=trust_remote_code, **weights).to(device)
+        return cls(model, tok, model_id=model_id, device=device, revision=resolved_revision(model_id, revision))
 
     # -- hooks --------------------------------------------------------------
     def _make_hook(self, idx: int) -> Callable:
@@ -536,10 +574,37 @@ def extract(lm: LM, enc: Encoded, layers: Sequence[int], batch_size: int = 32) -
     return {l: np.concatenate(v, 0).astype(np.float32) for l, v in acc.items()}
 
 
-def candidate_layers(n_layers: int, lo: float = 0.1, hi: float = 0.6, stride: int = 1) -> list[int]:
+def candidate_layers(n_layers: int, lo: float = 0.0, hi: float = 0.8, stride: int = 1) -> list[int]:
     a = max(0, int(round(lo * (n_layers - 1))))
     b = min(n_layers - 1, int(round(hi * (n_layers - 1))))
     return list(range(a, b + 1, max(1, stride)))
+
+
+def binomial_se(p: float, n: int) -> float:
+    return float(np.sqrt(max(p * (1.0 - p), 0.0) / n)) if n else float("nan")
+
+
+def select_layers(grid: Sequence[dict], layers_d: Sequence[int], layers_r: Sequence[int],
+                  n_layers_d: int, n_layers_r: int) -> dict:
+    """Pick the grid cell with the highest validation accuracy, and say how far to trust the pick.
+
+    ``layers_within_1se`` counts cells within one standard error of the best one (itself
+    included): above 1, validation cannot tell the pick from its runners-up. ``edges`` names each
+    side whose selected layer is the first or last layer searched while the model has layers
+    beyond it, so the best layer may lie outside the search.
+    """
+    best = min(grid, key=lambda c: (-c["val_transfer_accuracy"], c["l_donor"], c["l_recip"]))
+    se = binomial_se(best["val_transfer_accuracy"], best["n"])
+    within = sum(c["val_transfer_accuracy"] >= best["val_transfer_accuracy"] - se for c in grid)
+    edges = []
+    for side, layer, layers, n_layers in (("donor", best["l_donor"], layers_d, n_layers_d),
+                                          ("recipient", best["l_recip"], layers_r, n_layers_r)):
+        if layer == min(layers) and layer > 0:
+            edges.append(f"{side}_lower")
+        if layer == max(layers) and layer < n_layers - 1:
+            edges.append(f"{side}_upper")
+    return {"l_donor": best["l_donor"], "l_recip": best["l_recip"], "val_transfer_accuracy": best["val_transfer_accuracy"],
+            "se": se, "layers_within_1se": int(within), "on_grid_edge": bool(edges), "edges": edges}
 
 
 def outlier_exclusions(acts_by_model: Sequence[dict[int, np.ndarray]], ratio: float = 5.0, k_mad: float | None = None) -> tuple[np.ndarray, list[dict]]:
@@ -577,10 +642,20 @@ def make_pairs(a_facts: Sequence[int], b_pool: Sequence[int], facts: Sequence[Fa
 # ---------------------------------------------------------------------------
 
 
-def _fit(method: str, X: np.ndarray, Y: np.ndarray, ridge_alpha: float) -> M.FittedKey:
+def _fit(method: str, X: np.ndarray, Y: np.ndarray, ridge_alpha: float, scale_mode: str = "norm_ratio") -> M.FittedKey:
     if method == "ridge":
         return M.fit_ridge(X, Y, alpha=ridge_alpha)
-    return M.fit_orthogonal_procrustes(X, Y, scale=True)
+    return M.fit_orthogonal_procrustes(X, Y, scale=True, scale_mode=scale_mode)
+
+
+def _test_pairs(facts: Sequence[Fact], te: Iterable[int], known_d: np.ndarray, known_r: np.ndarray,
+                seed: int) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """``(jointly-known pairs, miss pairs)`` over the test indices ``te``, in the order both entry points use."""
+    te = [int(i) for i in te]
+    pool = [i for i in te if known_r[i]]
+    joint = [i for i in te if known_d[i] and known_r[i]]
+    misses = [i for i in te if known_d[i] and not known_r[i]]
+    return make_pairs(joint, pool, facts, seed + 1), make_pairs(misses, pool, facts, seed + 2)
 
 
 def _score_pairs(recip: LM, facts, enc_r: Encoded, pairs, layer, vecs, batch_size) -> tuple[np.ndarray, list[str]]:
@@ -607,11 +682,13 @@ def run_llm_eval(
     *,
     source: str = "auto",
     max_facts: int | None = 3000,
-    layer_min_frac: float = 0.1,
-    layer_max_frac: float = 0.6,
+    layer_min_frac: float = 0.0,
+    layer_max_frac: float = 0.8,
     layer_stride: int = 2,
-    max_val_pairs: int = 200,
+    refine_top: int = 3,
+    max_val_pairs: int = 400,
     method: str = "scaled_procrustes",
+    scale_mode: str = "norm_ratio",
     ridge_alpha: float = 1.0,
     device: str = "auto",
     dtype: str = "auto",
@@ -621,18 +698,28 @@ def run_llm_eval(
     author: str = "platoskey",
     donor_variant: str | None = None,
     recipient_variant: str | None = None,
+    donor_revision: str | None = None,
+    recipient_revision: str | None = None,
     donor_lm: LM | None = None,
     recipient_lm: LM | None = None,
     factset: FactSet | None = None,
     repro_command: str | None = None,
     outlier_ratio: float = 5.0,
     outlier_k_mad: float | None = None,
+    card_id: str | None = None,
 ) -> dict:
-    """Run the full donor -> recipient factual patching eval. Returns the summary dict."""
+    """Run the full donor -> recipient factual patching eval. Returns the summary dict.
+
+    ``layer_stride`` sets the coarse validation grid; the ``refine_top`` best coarse cells are then
+    searched at every layer within one stride. ``scale_mode`` is the global scale of the published
+    key (:func:`platoskey.math_ops.fit_orthogonal_procrustes`); the other mode is reported as a baseline.
+    """
     if regime not in REGIME_FORMATS:
         raise ValueError(f"regime must be one of {sorted(REGIME_FORMATS)}")
     if method not in ("scaled_procrustes", "ridge"):
         raise ValueError("method must be scaled_procrustes or ridge")
+    if scale_mode not in M.SCALE_MODES:
+        raise ValueError(f"scale_mode must be one of {M.SCALE_MODES}")
     t0 = time.time()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -642,8 +729,8 @@ def run_llm_eval(
     split_of = np.array([s for s in ("train", "val", "test") for _ in fs.splits[s]])
     log.info("facts: %s (dataset %s, hash %s)", {s: len(v) for s, v in fs.splits.items()}, fs.dataset_id, fs.dataset_hash[:12])
 
-    donor = donor_lm or LM.from_pretrained(donor_id, device, dtype)
-    recip = recipient_lm or LM.from_pretrained(recipient_id, device, dtype)
+    donor = donor_lm or LM.from_pretrained(donor_id, device, dtype, revision=donor_revision)
+    recip = recipient_lm or LM.from_pretrained(recipient_id, device, dtype, revision=recipient_revision)
 
     enc_d = encode_facts(donor, facts, fmt_d)
     enc_r = encode_facts(recip, facts, fmt_r)
@@ -658,8 +745,8 @@ def run_llm_eval(
     log.info("known: donor %d/%d, recipient %d/%d (val+test)", kd_vt.sum(), len(vt), kr_vt.sum(), len(vt))
 
     # 2) activations at candidate layers
-    layers_d = candidate_layers(donor.n_layers, layer_min_frac, layer_max_frac, layer_stride)
-    layers_r = candidate_layers(recip.n_layers, layer_min_frac, layer_max_frac, layer_stride)
+    layers_d = candidate_layers(donor.n_layers, layer_min_frac, layer_max_frac)
+    layers_r = candidate_layers(recip.n_layers, layer_min_frac, layer_max_frac)
     acts_d = extract(donor, enc_d, layers_d, batch_size)
     acts_r = extract(recip, enc_r, layers_r, batch_size)
 
@@ -680,34 +767,45 @@ def run_llm_eval(
     if len(val_pairs) > max_val_pairs:
         sel = np.random.default_rng(seed).choice(len(val_pairs), max_val_pairs, replace=False)
         val_pairs = [val_pairs[i] for i in sorted(sel)]
-    test_pairs = make_pairs(joint(te), [i for i in te if known_r[i]], facts, seed + 1)
-    dark_a = [int(i) for i in te if known_d[i] and not known_r[i]]
-    dark_pairs = make_pairs(dark_a, [i for i in te if known_r[i]], facts, seed + 2)
+    test_pairs, miss_pairs = _test_pairs(facts, te, known_d, known_r, seed)
     if not val_pairs or not test_pairs:
         raise RuntimeError(f"not enough jointly-known pairs (val={len(val_pairs)}, test={len(test_pairs)}); raise --max-facts")
 
-    # 4) layer selection on val only
-    grid = []
-    best = None
-    for ld in layers_d:
-        for lr in layers_r:
-            key = _fit(method, acts_d[ld][tr], acts_r[lr][tr], ridge_alpha)
-            vecs = key.apply(acts_d[ld][[a for a, _ in val_pairs]])
-            hits, _ = _score_pairs(recip, facts, enc_r, val_pairs, lr, vecs, batch_size)
-            acc = float(hits.mean())
-            grid.append({"l_donor": ld, "l_recip": lr, "val_transfer_accuracy": acc, "n": len(val_pairs)})
-            log.info("val grid l_d=%d l_r=%d acc=%.3f", ld, lr, acc)
-            if best is None or acc > best[2]:
-                best = (ld, lr, acc)
-    ld, lr, val_acc = best
+    # 4) layer selection on val only: coarse grid, then every layer around its best cells
+    stride = max(1, layer_stride)
+    a_val = [a for a, _ in val_pairs]
+    cells: dict[tuple[int, int], dict] = {}
+
+    def score_cell(ld: int, lr: int, stage: str) -> None:
+        if (ld, lr) in cells:
+            return
+        cell_key = _fit(method, acts_d[ld][tr], acts_r[lr][tr], ridge_alpha, scale_mode)
+        hits, _ = _score_pairs(recip, facts, enc_r, val_pairs, lr, cell_key.apply(acts_d[ld][a_val]), batch_size)
+        acc = float(hits.mean())
+        cells[(ld, lr)] = {"l_donor": ld, "l_recip": lr, "val_transfer_accuracy": acc, "n": len(val_pairs),
+                           "se": binomial_se(acc, len(val_pairs)), "stage": stage}
+        log.info("val grid (%s) l_d=%d l_r=%d acc=%.3f", stage, ld, lr, acc)
+
+    for ld in layers_d[::stride]:
+        for lr in layers_r[::stride]:
+            score_cell(ld, lr, "coarse")
+    if stride > 1:
+        ranked = sorted(cells.values(), key=lambda c: (-c["val_transfer_accuracy"], c["l_donor"], c["l_recip"]))
+        for top in ranked[:refine_top]:
+            for ld in (l for l in layers_d if abs(l - top["l_donor"]) < stride):
+                for lr in (l for l in layers_r if abs(l - top["l_recip"]) < stride):
+                    score_cell(ld, lr, "refine")
+    grid = list(cells.values())
+    pick = select_layers(grid, layers_d, layers_r, donor.n_layers, recip.n_layers)
+    ld, lr, val_acc = pick["l_donor"], pick["l_recip"], pick["val_transfer_accuracy"]
     atomic_write_json(out / "layer_grid.json", grid)
 
     # 5) held-out test at selected layers
     Xtr, Ytr = acts_d[ld][tr], acts_r[lr][tr]
-    key = _fit(method, Xtr, Ytr, ridge_alpha)
+    key = _fit(method, Xtr, Ytr, ridge_alpha, scale_mode)
     perm = np.random.default_rng(seed + 3).permutation(len(tr))
-    key_shuf = _fit(method, Xtr, Ytr[perm], ridge_alpha)
-    key_rand = M.fit_random_orthogonal(Xtr.shape[1], Ytr.shape[1], seed=seed + 4, X=Xtr, Y=Ytr)
+    key_shuf = _fit(method, Xtr, Ytr[perm], ridge_alpha, scale_mode)
+    key_rand = M.fit_random_orthogonal(Xtr.shape[1], Ytr.shape[1], seed=seed + 4, X=Xtr, Y=Ytr, scale_mode=scale_mode)
     mu = M.fit_mean_key(Ytr)
     a_idx = [a for a, _ in test_pairs]
     Xa = acts_d[ld][a_idx]
@@ -718,6 +816,9 @@ def run_llm_eval(
         "random_orthogonal": key_rand.apply(Xa),
         "mean_key": mu,
     }
+    if method == "scaled_procrustes":
+        other = next(m for m in M.SCALE_MODES if m != scale_mode)
+        conditions[f"{other}_scale"] = _fit(method, Xtr, Ytr, ridge_alpha, other).apply(Xa)
     results: dict[str, np.ndarray] = {}
     rows: list[dict] = []
     clusters = np.array([_norm(facts[a].target) for a in a_idx])
@@ -728,11 +829,12 @@ def run_llm_eval(
     hits, conts = _score_unpatched(recip, facts, enc_r, test_pairs, batch_size)
     results["unpatched"] = hits
     rows += _rows("test", "unpatched", test_pairs, facts, hits, conts, ld, lr)
-    dark_hits = np.array([], dtype=bool)
-    if dark_pairs:
-        dvecs = key.apply(acts_d[ld][[a for a, _ in dark_pairs]])
-        dark_hits, conts = _score_pairs(recip, facts, enc_r, dark_pairs, lr, dvecs, batch_size)
-        rows += _rows("test", "dark_memory_transfer", dark_pairs, facts, dark_hits, conts, ld, lr)
+    miss: dict[str, np.ndarray] = {}
+    if miss_pairs:
+        Xm = acts_d[ld][[a for a, _ in miss_pairs]]
+        for name, vecs in (("transfer", key.apply(Xm)), ("shuffled_control", key_shuf.apply(Xm)), ("mean_key", mu)):
+            miss[name], conts = _score_pairs(recip, facts, enc_r, miss_pairs, lr, vecs, batch_size)
+            rows += _rows("test", f"miss_recovery_{name}", miss_pairs, facts, miss[name], conts, ld, lr)
     # knowledge rows (auditable)
     for j, i in enumerate(vt):
         rows.append({"split": str(split_of[i]), "condition": "knowledge", "fact_id": facts[i].fact_id,
@@ -742,8 +844,9 @@ def run_llm_eval(
 
     ci = {k: M.clustered_bootstrap_ci(v.astype(float), clusters, n_boot=n_boot, seed=seed) for k, v in results.items()}
     acc = {k: float(v.mean()) for k, v in results.items()}
-    dark_k, dark_n = int(dark_hits.sum()), int(dark_hits.size)
-    dark_rate = dark_k / dark_n if dark_n else None
+    miss_n = len(miss_pairs)
+    miss_k = int(miss["transfer"].sum()) if miss_n else 0
+    miss_rate = {name: float(hits.mean()) for name, hits in miss.items()}
 
     raw_path = out / "results.jsonl"
     atomic_write_bytes(raw_path, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode())
@@ -751,8 +854,9 @@ def run_llm_eval(
     # 6) key + card
     dv = donor_variant or _guess_variant(donor_id)
     rv = recipient_variant or _guess_variant(recipient_id)
-    card_id = slugify(f"{donor_id.split('/')[-1]}-l{ld}-to-{recipient_id.split('/')[-1]}-l{lr}-{regime}-counterfact")
+    card_id = card_id or slugify(f"{donor_id.split('/')[-1]}-l{ld}-to-{recipient_id.split('/')[-1]}-l{lr}-{regime}-counterfact")
     tok_pos = "subject_last_token"
+    baselines = [c for c in results if c != "transfer"]
     card = build_card(
         card_id=card_id,
         track="llm",
@@ -764,9 +868,9 @@ def run_llm_eval(
         direction="donor_to_recipient_patch",
         regime=regime,
         donor=endpoint(donor_id, donor.d_model, dv, layer=ld, hook="resid_post", token_position=tok_pos,
-                       prompt_template=fmt_d, dtype=str(donor.dtype).replace("torch.", "")),
+                       prompt_template=fmt_d, dtype=str(donor.dtype).replace("torch.", ""), revision=donor.revision),
         recipient=endpoint(recipient_id, recip.d_model, rv, layer=lr, hook="resid_post", token_position=tok_pos,
-                           prompt_template=fmt_r, dtype=str(recip.dtype).replace("torch.", "")),
+                           prompt_template=fmt_r, dtype=str(recip.dtype).replace("torch.", ""), revision=recip.revision),
         key=key,
         calibration={"dataset_id": fs.dataset_id, "dataset_hash": fs.dataset_hash, "n_samples": int(len(tr)),
                      "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
@@ -779,26 +883,39 @@ def run_llm_eval(
             "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
             "score": acc["transfer"],
             "ci_95": list(ci["transfer"]),
-            "baselines": {k: acc[k] for k in ("self_swap", "shuffled_control", "random_orthogonal", "mean_key", "unpatched")},
+            "baselines": {k: acc[k] for k in baselines},
             "secondary_metrics": {
-                "dark_memory_recovery": dark_rate, "dark_memory_k": dark_k, "dark_memory_n": dark_n,
+                "miss_recovery": miss_rate.get("transfer"), "miss_recovery_k": miss_k, "miss_recovery_n": miss_n,
+                "miss_recovery_shuffled_control": miss_rate.get("shuffled_control"),
+                "miss_recovery_mean_key": miss_rate.get("mean_key"),
                 "val_transfer_accuracy": val_acc, "n_val_pairs": len(val_pairs),
                 "l_donor": ld, "l_recip": lr, "n_layer_grid": len(grid),
+                "layers_within_1se": pick["layers_within_1se"], "selected_layer_on_grid_edge": pick["on_grid_edge"],
+                "scale_mode": scale_mode if method == "scaled_procrustes" else None,
                 "n_leak_dropped": fs.n_leak_dropped, "n_outliers_dropped": int(outlier.sum()),
                 "self_swap_ci_low": ci["self_swap"][0], "self_swap_ci_high": ci["self_swap"][1],
                 "n_target_clusters": int(len(set(clusters))),
+                "protocol.harness": HARNESS, "protocol.seed": seed, "protocol.max_facts": max_facts or 0,
+                "protocol.layer_min_frac": layer_min_frac, "protocol.layer_max_frac": layer_max_frac,
+                "protocol.outlier_ratio": outlier_ratio, "protocol.outlier_k_mad": outlier_k_mad,
             },
             "repro_command": repro_command,
         },
-        failure_modes=_failure_modes(acc, ci),
+        failure_modes=_failure_modes(acc, ci, pick),
         author=author,
-        notes=f"Raw per-fact outcomes: {raw_path.name}; layer grid: layer_grid.json; method={method}",
+        notes=(f"Raw per-fact outcomes: {raw_path.name}; layer grid: layer_grid.json; method={method}. "
+               f"{pick['layers_within_1se']} of {len(grid)} layer pairs score within one standard error of the "
+               "selected pair on validation, so the selected layers are one good choice, not a measured optimum."),
     )
     st_path = out / f"{card_id}.safetensors"
     card = save_key(st_path, out / f"{card_id}.card.json", key.tensors, card)
     summary = {
         "card_id": card_id, "regime": regime, "l_donor": ld, "l_recip": lr, "val_transfer_accuracy": val_acc,
-        "accuracy": acc, "ci_95": ci, "dark_memory": {"k": dark_k, "n": dark_n, "rate": dark_rate},
+        "layer_selection": {**pick, "searched": {"donor": layers_d, "recipient": layers_r}, "n_cells": len(grid)},
+        "scale_mode": scale_mode, "revisions": {"donor": donor.revision, "recipient": recip.revision},
+        "accuracy": acc, "ci_95": ci,
+        "miss_recovery": {"k": miss_k, "n": miss_n, "rate": miss_rate.get("transfer"),
+                          "controls": {k: v for k, v in miss_rate.items() if k != "transfer"}},
         "n": {"train_calib": int(len(tr)), "val_pairs": len(val_pairs), "test_pairs": len(test_pairs)},
         "known": {"donor": int(kd_vt.sum()), "recipient": int(kr_vt.sum()), "of": int(len(vt))},
         "outliers": {"per_split": n_out, "stats": outlier_stats},
@@ -825,7 +942,7 @@ def _guess_variant(model_id: str) -> str:
     return "instruct" if any(t in n for t in ("instruct", "-it", "chat", "-sft")) else "base"
 
 
-def _failure_modes(acc: dict, ci: dict) -> list[str]:
+def _failure_modes(acc: dict, ci: dict, pick: dict) -> list[str]:
     fm = []
     lo = ci["transfer"][0]
     for c in ("shuffled_control", "random_orthogonal", "mean_key"):
@@ -833,4 +950,83 @@ def _failure_modes(acc: dict, ci: dict) -> list[str]:
             fm.append(f"transfer CI lower bound {lo:.3f} does not exceed {c} ({acc[c]:.3f})")
     if acc["transfer"] < 0.5 * acc["self_swap"]:
         fm.append("transfer recovers less than half of self-swap accuracy")
+    if pick["on_grid_edge"]:
+        fm.append(f"selected layers sit on the edge of the searched range ({', '.join(pick['edges'])}); "
+                  "a better layer may lie outside it")
     return fm
+
+
+def evaluate_llm_key(
+    card: dict,
+    key,
+    out_dir: str | Path,
+    *,
+    donor_lm: LM | None = None,
+    recipient_lm: LM | None = None,
+    factset: FactSet | None = None,
+    device: str = "auto",
+    dtype: str = "auto",
+    batch_size: int = 32,
+    n_boot: int = 2000,
+) -> dict:
+    """Score an existing key under its card's protocol: nothing is fitted and no layer is searched.
+
+    Rebuilds the fact set and stops unless its hash equals the card's, loads both models at the
+    card's pinned commits (safetensors only, no remote code), and repeats the held-out test at
+    the card's layers on the test split. Only test facts are run, so the outlier filter takes its
+    median over the test split rather than over all facts.
+    """
+    ev = card["evaluation"]
+    sm = ev.get("secondary_metrics") or {}
+    if card.get("track") != "llm" or sm.get("protocol.harness") != HARNESS:
+        raise ReproduceError(f"this card does not record the {HARNESS} harness protocol, so there is nothing to repeat")
+    fmt_d, fmt_r = REGIME_FORMATS[card["regime"]]
+    ld, lr, seed = int(card["donor"]["layer"]), int(card["recipient"]["layer"]), int(sm["protocol.seed"])
+    fs = factset or load_or_build_factset(_DATASET_SOURCES.get(ev["dataset_id"], ev["dataset_id"]),
+                                          max_facts=int(sm["protocol.max_facts"]) or None, seed=seed)
+    if fs.dataset_hash != ev.get("dataset_hash"):
+        raise ReproduceError(f"dataset_hash mismatch: the card evaluated {ev.get('dataset_hash')}, "
+                             f"this machine rebuilt {fs.dataset_hash}")
+
+    lms = {"donor": donor_lm, "recipient": recipient_lm}
+    if None in lms.values():
+        for side, args in attest_safety_check(card).items():
+            lms[side] = lms[side] or LM.from_pretrained(
+                args["pretrained_model_name_or_path"], device, dtype, revision=args["revision"],
+                use_safetensors=args["use_safetensors"], trust_remote_code=args["trust_remote_code"])
+    donor, recip = lms["donor"], lms["recipient"]
+
+    facts = fs.splits["test"]
+    enc_d, enc_r = encode_facts(donor, facts, fmt_d), encode_facts(recip, facts, fmt_r)
+    known_d, _ = known_mask(donor, facts, enc_d, batch_size)
+    known_r, _ = known_mask(recip, facts, enc_r, batch_size)
+    lo, hi = float(sm["protocol.layer_min_frac"]), float(sm["protocol.layer_max_frac"])
+    acts_d = extract(donor, enc_d, candidate_layers(donor.n_layers, lo, hi), batch_size)
+    acts_r = extract(recip, enc_r, candidate_layers(recip.n_layers, lo, hi), batch_size)
+    outlier, _ = outlier_exclusions([acts_d, acts_r], ratio=float(sm["protocol.outlier_ratio"]),
+                                    k_mad=sm.get("protocol.outlier_k_mad"))
+    test_pairs, _ = _test_pairs(facts, np.where(~outlier)[0], known_d, known_r, seed)
+    if not test_pairs:
+        raise ReproduceError("no test pair is known to both models on this machine")
+
+    a_idx = [a for a, _ in test_pairs]
+    results: dict[str, np.ndarray] = {}
+    rows: list[dict] = []
+    for name, vecs in (("transfer", key.apply(acts_d[ld][a_idx])), ("self_swap", acts_r[lr][a_idx])):
+        results[name], conts = _score_pairs(recip, facts, enc_r, test_pairs, lr, vecs, batch_size)
+        rows += _rows("test", name, test_pairs, facts, results[name], conts, ld, lr)
+    results["unpatched"], conts = _score_unpatched(recip, facts, enc_r, test_pairs, batch_size)
+    rows += _rows("test", "unpatched", test_pairs, facts, results["unpatched"], conts, ld, lr)
+    clusters = np.array([_norm(facts[a].target) for a in a_idx])
+    ci = M.clustered_bootstrap_ci(results["transfer"].astype(float), clusters, n_boot=n_boot, seed=seed)
+
+    log_bytes = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode()
+    atomic_write_bytes(Path(out_dir) / "results.jsonl", log_bytes)
+    return {
+        "harness": HARNESS, "score": float(results["transfer"].mean()), "ci_95": list(ci), "n_eval": len(test_pairs),
+        "log": "results.jsonl", "log_sha256": hashlib.sha256(log_bytes).hexdigest(),
+        "details": {"self_swap": float(results["self_swap"].mean()), "unpatched": float(results["unpatched"].mean()),
+                    "known": {"donor": int(known_d.sum()), "recipient": int(known_r.sum()), "of": len(facts)},
+                    "n_outliers_dropped": int(outlier.sum()), "dtype": str(recip.dtype).replace("torch.", ""),
+                    "revisions": {"donor": donor.revision, "recipient": recip.revision}},
+    }

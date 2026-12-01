@@ -26,6 +26,7 @@ from .hub import (
     submit_attestation,
 )
 from .io import KeyLoadError, KeyVerificationError, atomic_write_json, load_card, load_key, save_key, verify_card_file
+from .reproduce import ReproduceError, reproduce_key
 from .schema import SCHEMA_VERSION
 
 
@@ -180,13 +181,19 @@ def transform(key_path, in_path, out_path, orientation, apply_order, no_verify) 
 @click.option("--regime", required=True, type=click.Choice(["base_to_base", "instruct_to_instruct_raw", "instruct_to_instruct_chat", "base_to_instruct", "instruct_to_base"]))
 @click.option("--out-dir", required=True, type=click.Path(file_okay=False))
 @click.option("--dataset", "source", default="auto", show_default=True, help="auto | NeelNanda/counterfact-tracing | azhx/counterfact | curated")
-@click.option("--max-facts", type=int, default=3000, show_default=True)
-@click.option("--layer-min-frac", type=float, default=0.1, show_default=True)
-@click.option("--layer-max-frac", type=float, default=0.6, show_default=True)
-@click.option("--layer-stride", type=int, default=2, show_default=True)
-@click.option("--max-val-pairs", type=int, default=200, show_default=True)
+@click.option("--max-facts", type=int, default=3000, show_default=True, help="Facts kept after the leak filter; 0 keeps all.")
+@click.option("--layer-min-frac", type=float, default=0.0, show_default=True)
+@click.option("--layer-max-frac", type=float, default=0.8, show_default=True)
+@click.option("--layer-stride", type=int, default=2, show_default=True, help="Stride of the coarse layer grid.")
+@click.option("--refine-top", type=int, default=3, show_default=True, help="Best coarse cells searched at every layer within one stride.")
+@click.option("--max-val-pairs", type=int, default=400, show_default=True)
 @click.option("--method", type=click.Choice(["scaled_procrustes", "ridge"]), default="scaled_procrustes")
+@click.option("--scale-mode", type=click.Choice(list(M.SCALE_MODES)), default="norm_ratio", show_default=True,
+              help="Global scale of the published key; the other mode is reported as a baseline.")
 @click.option("--ridge-alpha", type=float, default=1.0)
+@click.option("--donor-revision", default=None, help="Hugging Face revision of the donor (the loaded commit is recorded either way).")
+@click.option("--recipient-revision", default=None)
+@click.option("--id", "card_id", default=None, help="Card id and file stem (default: derived from models, layers and regime).")
 @click.option("--device", default="auto")
 @click.option("--dtype", default="auto", help="auto | float16 | bfloat16 | float32")
 @click.option("--batch-size", type=int, default=32)
@@ -195,16 +202,19 @@ def transform(key_path, in_path, out_path, orientation, apply_order, no_verify) 
 @click.option("--outlier-k-mad", type=float, default=None, help="Also exclude norm > median + k*MAD (off by default).")
 @click.option("--author", default="platoskey")
 def eval_llm(donor, recipient, regime, out_dir, source, max_facts, layer_min_frac, layer_max_frac, layer_stride,
-             max_val_pairs, method, ridge_alpha, device, dtype, batch_size, seed, outlier_ratio, outlier_k_mad, author) -> None:
+             refine_top, max_val_pairs, method, scale_mode, ridge_alpha, donor_revision, recipient_revision, card_id,
+             device, dtype, batch_size, seed, outlier_ratio, outlier_k_mad, author) -> None:
     """Factual-recall patching eval (val-selected layers, held-out test, controls)."""
     from .evals.llm_factual import run_llm_eval
 
-    summary = run_llm_eval(donor, recipient, regime, out_dir, source=source, max_facts=max_facts,
+    summary = run_llm_eval(donor, recipient, regime, out_dir, source=source, max_facts=max_facts or None,
                            layer_min_frac=layer_min_frac, layer_max_frac=layer_max_frac, layer_stride=layer_stride,
-                           max_val_pairs=max_val_pairs, method=method, ridge_alpha=ridge_alpha, device=device,
-                           dtype=dtype, batch_size=batch_size, seed=seed, author=author, repro_command=_repro(),
-                           outlier_ratio=outlier_ratio, outlier_k_mad=outlier_k_mad)
-    click.echo(json.dumps({k: summary[k] for k in ("card_id", "l_donor", "l_recip", "accuracy", "ci_95", "dark_memory", "n")}, indent=2))
+                           refine_top=refine_top, max_val_pairs=max_val_pairs, method=method, scale_mode=scale_mode,
+                           ridge_alpha=ridge_alpha, donor_revision=donor_revision, recipient_revision=recipient_revision,
+                           card_id=card_id, device=device, dtype=dtype, batch_size=batch_size, seed=seed, author=author,
+                           repro_command=_repro(), outlier_ratio=outlier_ratio, outlier_k_mad=outlier_k_mad)
+    click.echo(json.dumps({k: summary[k] for k in ("card_id", "l_donor", "l_recip", "layer_selection", "accuracy", "ci_95",
+                                                   "miss_recovery", "n")}, indent=2))
 
 
 @main.command("eval-embeddings")
@@ -213,8 +223,10 @@ def eval_llm(donor, recipient, regime, out_dir, source, max_facts, layer_min_fra
 @click.option("--direction", required=True, type=click.Choice(["query_to_old_index", "doc_to_new_index"]))
 @click.option("--out-dir", required=True, type=click.Path(file_okay=False))
 @click.option("--dataset", default="scifact", show_default=True, help="scifact | nfcorpus | <hf repo>")
-@click.option("--calib", "calib_source", type=click.Choice(["ag_news", "wikitext"]), default="ag_news", show_default=True)
+@click.option("--calib", "calib_source", type=click.Choice(["ag_news", "wikitext", "index_sample"]), default="ag_news", show_default=True,
+              help="Calibration texts: an out-of-domain corpus, or documents sampled from the index itself.")
 @click.option("--n-calib", type=int, default=10000, show_default=True)
+@click.option("--calib-sweep", default="", help="Comma-separated smaller calibration sizes for learning_curve.json.")
 @click.option("--device", default="auto")
 @click.option("--batch-size", type=int, default=64)
 @click.option("--seed", type=int, default=0)
@@ -223,18 +235,29 @@ def eval_llm(donor, recipient, regime, out_dir, source, max_facts, layer_min_fra
 @click.option("--old-doc-prefix", default=None)
 @click.option("--new-query-prefix", default=None)
 @click.option("--new-doc-prefix", default=None)
+@click.option("--old-revision", default=None, help="Hugging Face revision of the old model (the loaded commit is recorded either way).")
+@click.option("--new-revision", default=None)
+@click.option("--cache-dir", default=None, type=click.Path(file_okay=False), help="Share encoded vectors between runs (default: <out-dir>/cache).")
+@click.option("--id", "card_id", default=None, help="Card id and file stem (default: derived from models, direction and dataset).")
 @click.option("--author", default="platoskey")
-def eval_embeddings(old_model, new_model, direction, out_dir, dataset, calib_source, n_calib, device, batch_size, seed,
-                    trust_remote_code, old_query_prefix, old_doc_prefix, new_query_prefix, new_doc_prefix, author) -> None:
+def eval_embeddings(old_model, new_model, direction, out_dir, dataset, calib_source, n_calib, calib_sweep, device, batch_size,
+                    seed, trust_remote_code, old_query_prefix, old_doc_prefix, new_query_prefix, new_doc_prefix,
+                    old_revision, new_revision, cache_dir, card_id, author) -> None:
     """BEIR migration eval (query_to_old_index or doc_to_new_index)."""
     from .evals.embeddings_beir import run_embeddings_eval
 
+    try:
+        sweep = [int(n) for n in calib_sweep.split(",") if n.strip()]
+    except ValueError:
+        raise click.UsageError("--calib-sweep takes comma-separated integers")
     s = run_embeddings_eval(old_model, new_model, direction, out_dir, dataset=dataset, calib_source=calib_source,
-                            n_calib=n_calib, device=device, batch_size=batch_size, seed=seed,
+                            n_calib=n_calib, calib_sweep=sweep, device=device, batch_size=batch_size, seed=seed,
                             trust_remote_code=trust_remote_code, old_query_prefix=old_query_prefix,
                             old_doc_prefix=old_doc_prefix, new_query_prefix=new_query_prefix,
-                            new_doc_prefix=new_doc_prefix, author=author, repro_command=_repro())
-    click.echo(json.dumps({k: s[k] for k in ("card_id", "direction", "dataset", "metrics", "deltas", "ridge_alpha")}, indent=2))
+                            new_doc_prefix=new_doc_prefix, old_revision=old_revision, new_revision=new_revision,
+                            cache_dir=cache_dir, card_id=card_id, author=author, repro_command=_repro())
+    click.echo(json.dumps({k: s[k] for k in ("card_id", "direction", "dataset", "regime", "metrics", "variant_selection",
+                                             "deltas", "ridge_alpha")}, indent=2))
 
 
 def _index_entry(card: dict, rel: str, rep: dict) -> dict:
@@ -329,6 +352,48 @@ def push(card: str, weights: str | None, hf_url: str | None, name: str | None, h
     click.echo(json.dumps(res, indent=2))
 
 
+@main.command("reproduce")
+@click.argument("target")
+@click.option("--out-dir", default=None, type=click.Path(file_okay=False), help="Where to write the per-example log (default: ./reproductions/<name>).")
+@click.option("--attest", "do_attest", is_flag=True, help="Report the measured score to the hub (needs a token with the attest scope).")
+@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, show_default=True)
+@click.option("--cache-dir", default=None, type=click.Path(file_okay=False))
+@click.option("--device", default="auto")
+@click.option("--dtype", default="auto", help="auto | float16 | bfloat16 | float32 (LLM keys)")
+@click.option("--batch-size", type=int, default=None)
+def reproduce(target: str, out_dir: str | None, do_attest: bool, hub_url: str, cache_dir: str | None, device: str,
+              dtype: str, batch_size: int | None) -> None:
+    """Repeat a key's held-out evaluation on this machine and compare with its card.
+
+    TARGET is owner/name on the hub, or a local .card.json. Nothing is fitted: the published
+    key is scored at the card's pinned model revisions, with safetensors weights and no remote
+    code. Exits 0 when the measured score is inside the card's 95% interval, 1 otherwise.
+    """
+    import platform
+
+    from . import __version__
+
+    local = Path(target).is_file()
+    if do_attest and local:
+        raise click.UsageError("--attest reports to the hub, so TARGET must be owner/name, not a local file")
+    try:
+        key = load_key(target, verify=True) if local else pull_key(target, hub_url=hub_url, cache_dir=cache_dir)
+        out = Path(out_dir) if out_dir else Path("reproductions") / key.card["id"]
+        report = reproduce_key(key, out, device=device, dtype=dtype, batch_size=batch_size)
+        if do_attest:
+            report["attestation"] = submit_attestation(
+                slug=target, score=report["score"], n_eval=report["n_eval"], artifact_sha256=report["artifact_sha256"],
+                evaluator=f"platoskey/{__version__}",
+                env={"python": platform.python_version(), "platform": platform.platform(),
+                     "harness": report["harness"], "log_sha256": report["log_sha256"]},
+                hub_url=hub_url,
+            )
+    except (HubError, ReproduceError, KeyLoadError, KeyVerificationError, ValueError) as e:
+        raise click.ClickException(str(e))
+    click.echo(json.dumps(report, indent=2))
+    sys.exit(0 if report["within_interval"] else 1)
+
+
 @main.command("attest")
 @click.argument("slug")
 @click.option("--score", required=True, type=float, help="Independently reproduced primary metric score.")
@@ -337,7 +402,11 @@ def push(card: str, weights: str | None, hf_url: str | None, name: str | None, h
 @click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, show_default=True)
 @click.option("--cache-dir", default=None, type=click.Path(file_okay=False))
 def attest(slug: str, score: float, n_eval: int, evaluator: str, hub_url: str, cache_dir: str | None) -> None:
-    """Verify safety pins on a pulled key and submit an independent reproduction attestation."""
+    """Submit a score you measured yourself for a pulled key (after checking its safety pins).
+
+    For keys evaluated with a platoskey harness, `platoskey reproduce SLUG --attest` measures the
+    score and submits it in one step.
+    """
     import platform
     try:
         key = pull_key(slug, hub_url=hub_url, cache_dir=cache_dir)

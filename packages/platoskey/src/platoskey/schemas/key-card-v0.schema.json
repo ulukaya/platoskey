@@ -48,6 +48,7 @@
         "instruct_to_base",
         "out_of_domain",
         "in_domain_disjoint",
+        "in_domain_index_sample",
         null
       ]
     },
