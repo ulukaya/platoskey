@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platoskey.dev/spec/key-card-v0.schema.json",
+  "title": "Plato's Key Card v0",
+  "description": "Versioned JSON manifest describing a cross-model linear/representation map, its exact apply pipeline, calibration provenance, verification fixture, and evaluation evidence.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "track",
+    "status",
+    "title",
+    "direction",
+    "donor",
+    "recipient",
+    "transform",
+    "evaluation",
+    "attribution"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "0.1.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,120}$" },
+    "track": { "type": "string", "enum": ["llm", "embeddings", "vision"] },
+    "status": {
+      "type": "string",
+      "enum": ["verified_reproduced", "verified_original", "author_reported", "failed_or_limited"]
+    },
+    "title": { "type": "string" },
+    "summary": { "type": "string" },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "donor_to_recipient_patch",
+        "query_to_old_index",
+        "doc_to_new_index",
+        "symmetric_retrieval",
+        "encoder_swap",
+        "vision_to_vision"
+      ]
+    },
+    "regime": {
+      "type": ["string", "null"],
+      "enum": [
+        "base_to_base",
+        "instruct_to_instruct_raw",
+        "instruct_to_instruct_chat",
+        "base_to_instruct",
+        "instruct_to_base",
+        "out_of_domain",
+        "in_domain_disjoint",
+        null
+      ]
+    },
+    "donor": { "$ref": "#/$defs/EndpointSpec" },
+    "recipient": { "$ref": "#/$defs/EndpointSpec" },
+    "transform": { "$ref": "#/$defs/TransformSpec" },
+    "calibration": { "$ref": "#/$defs/CalibrationSpec" },
+    "evaluation": { "$ref": "#/$defs/EvaluationSpec" },
+    "failure_modes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "notes": { "type": "string" },
+    "attribution": { "$ref": "#/$defs/AttributionSpec" }
+  },
+  "$defs": {
+    "EndpointSpec": {
+      "type": "object",
+      "required": ["model_id", "family", "variant", "dim"],
+      "properties": {
+        "model_id": { "type": "string" },
+        "revision": { "type": ["string", "null"] },
+        "family": { "type": "string" },
+        "variant": {
+          "type": "string",
+          "enum": ["base", "instruct", "embedding", "vision", "diffusion_encoder", "multimodal"]
+        },
+        "dim": {
+          "oneOf": [
+            { "type": "integer", "minimum": 1 },
+            { "type": "array", "items": { "type": "integer", "minimum": 1 } }
+          ]
+        },
+        "dtype": { "type": ["string", "null"] },
+        "layer": {
+          "oneOf": [
+            { "type": "integer" },
+            { "type": "array", "items": { "type": "integer" } },
+            { "type": "null" }
+          ]
+        },
+        "hook": { "type": ["string", "null"] },
+        "token_position": { "type": ["string", "null"] },
+        "prompt_template": { "type": ["string", "null"] },
+        "prefix": { "type": ["string", "null"] },
+        "normalize_input": { "type": "boolean", "default": false },
+        "license": { "type": ["string", "null"] }
+      }
+    },
+    "TransformSpec": {
+      "type": "object",
+      "required": ["method", "apply_order"],
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": [
+            "orthogonal_procrustes",
+            "scaled_procrustes",
+            "semi_orthogonal",
+            "ridge",
+            "lstsq",
+            "low_rank_svd",
+            "multi_layer_ridge",
+            "trained_projector",
+            "composed"
+          ]
+        },
+        "apply_order": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "l2_normalize_src",
+              "center_src",
+              "matmul_W",
+              "scale",
+              "add_bias",
+              "add_mu_tgt",
+              "l2_normalize_out"
+            ]
+          }
+        },
+        "matrix_orientation": { "type": "string", "enum": ["row_vector_xW", "col_vector_Wx"], "default": "row_vector_xW" },
+        "rank": { "type": ["integer", "null"] },
+        "ridge_lambda": { "type": ["number", "null"] },
+        "tensor_format": { "type": "string", "enum": ["safetensors", "npz", "external_none"], "default": "safetensors" },
+        "artifact_url": { "type": ["string", "null"] },
+        "artifact_sha256": { "type": ["string", "null"] },
+        "tensor_names": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "fixture": {
+          "type": ["object", "null"],
+          "properties": {
+            "seed": { "type": "integer" },
+            "input_head": { "type": "array", "items": { "type": "number" } },
+            "expected_output_head": { "type": "array", "items": { "type": "number" } },
+            "atol": { "type": "number", "default": 1e-4 }
+          }
+        }
+      }
+    },
+    "CalibrationSpec": {
+      "type": "object",
+      "properties": {
+        "dataset_id": { "type": "string" },
+        "dataset_hash": { "type": ["string", "null"] },
+        "n_samples": { "type": ["integer", "null"] },
+        "split_strategy": { "type": ["string", "null"] },
+        "leak_filtered": { "type": ["boolean", "null"] },
+        "outlier_filtered": { "type": ["boolean", "null"] }
+      }
+    },
+    "EvaluationSpec": {
+      "type": "object",
+      "required": ["dataset_id", "primary_metric", "score", "baselines"],
+      "properties": {
+        "dataset_id": { "type": "string" },
+        "dataset_hash": { "type": ["string", "null"] },
+        "n_eval": { "type": ["integer", "null"] },
+        "primary_metric": { "type": "string" },
+        "primary_metric_label": { "type": "string" },
+        "score": { "type": ["number", "null"] },
+        "ci_95": {
+          "oneOf": [
+            { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            { "type": "null" }
+          ]
+        },
+        "baselines": {
+          "type": "object",
+          "additionalProperties": { "type": ["number", "null"] }
+        },
+        "secondary_metrics": {
+          "type": "object",
+          "additionalProperties": { "type": ["number", "string", "boolean", "null"] }
+        },
+        "repro_command": { "type": ["string", "null"] },
+        "evaluator_commit": { "type": ["string", "null"] }
+      }
+    },
+    "AttributionSpec": {
+      "type": "object",
+      "required": ["author", "date"],
+      "properties": {
+        "author": { "type": "string" },
+        "author_url": { "type": ["string", "null"] },
+        "source_url": { "type": ["string", "null"] },
+        "verified_by": { "type": ["string", "null"] },
+        "date": { "type": "string" }
+      }
+    }
+  }
+}

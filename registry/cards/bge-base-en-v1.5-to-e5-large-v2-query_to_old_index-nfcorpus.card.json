@@ -1,0 +1,134 @@
+{
+  "schema_version": "0.1.0",
+  "id": "bge-base-en-v1.5-to-e5-large-v2-query_to_old_index-nfcorpus",
+  "track": "embeddings",
+  "status": "verified_original",
+  "title": "BAAI/bge-base-en-v1.5 -> intfloat/e5-large-v2 (query_to_old_index, nfcorpus)",
+  "summary": "nDCG@10 0.1754 vs old_native 0.3722 / new_native 0.3737 on mteb/nfcorpus (323 queries).",
+  "direction": "query_to_old_index",
+  "regime": "out_of_domain",
+  "donor": {
+    "model_id": "BAAI/bge-base-en-v1.5",
+    "family": "bge",
+    "variant": "embedding",
+    "dim": 768,
+    "prefix": "Represent this sentence for searching relevant passages: ",
+    "normalize_input": true,
+    "token_position": "pooled"
+  },
+  "recipient": {
+    "model_id": "intfloat/e5-large-v2",
+    "family": "e5",
+    "variant": "embedding",
+    "dim": 1024,
+    "prefix": "query: ",
+    "normalize_input": true,
+    "token_position": "pooled"
+  },
+  "transform": {
+    "method": "scaled_procrustes",
+    "apply_order": [
+      "l2_normalize_src",
+      "center_src",
+      "matmul_W",
+      "scale",
+      "add_mu_tgt",
+      "l2_normalize_out"
+    ],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "safetensors",
+    "tensor_names": {
+      "W": "W",
+      "mu_src": "mu_src",
+      "mu_tgt": "mu_tgt",
+      "scale": "scale"
+    },
+    "fixture": {
+      "seed": 1337,
+      "input_head": [
+        0.42702218288430505,
+        0.58981803590693,
+        -0.5917667377142937,
+        -0.07023838069483368,
+        -0.5417335456194572,
+        0.3253169958944968,
+        -0.2670701674188134,
+        -0.8125637422356964
+      ],
+      "expected_output_head": [
+        0.024975660686372463,
+        -0.07907057376844005,
+        -0.000786570421136191,
+        -0.03266876537846415,
+        -0.02188297221152188,
+        0.04204808554492539,
+        0.0008728488830040595,
+        0.0021695740052655992
+      ],
+      "atol": 0.0001
+    },
+    "artifact_sha256": "b3931c49795bfdfebfe78698494e60dfd19824353b3ded5759124b8d228c80a7",
+    "artifact_url": "bge-base-en-v1.5-to-e5-large-v2-query_to_old_index-nfcorpus.safetensors"
+  },
+  "calibration": {
+    "dataset_id": "fancyzhx/ag_news",
+    "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
+    "n_samples": 4500,
+    "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
+    "leak_filtered": true,
+    "outlier_filtered": false
+  },
+  "evaluation": {
+    "dataset_id": "mteb/nfcorpus",
+    "dataset_hash": "d2c92465c03056594c698486e40a5bbae93f57df4d542fff8631ffb755cc08b7",
+    "n_eval": 323,
+    "primary_metric": "ndcg_at_10",
+    "primary_metric_label": "nDCG@10 (BEIR test qrels)",
+    "score": 0.17539430352312943,
+    "ci_95": [
+      0.15181490241495132,
+      0.20221076717636705
+    ],
+    "baselines": {
+      "old_native": 0.37223230447158534,
+      "new_native": 0.37368597352749816,
+      "scaled_procrustes_no_mu_tgt": 0.2503469491125854,
+      "ridge": 0.14151301429040694,
+      "shuffled_control": 0.012768026129593461
+    },
+    "secondary_metrics": {
+      "recall_at_100.old_native": 0.340299717655973,
+      "recall_at_100.new_native": 0.3367217011621948,
+      "recall_at_100.scaled_procrustes": 0.222675436547571,
+      "recall_at_100.scaled_procrustes_no_mu_tgt": 0.2559036192648842,
+      "recall_at_100.ridge": 0.2167294485013347,
+      "recall_at_100.shuffled_control": 0.0281450760701015,
+      "delta_vs_old_native": -0.19683800094845588,
+      "delta_vs_old_native_ci_low": -0.22310166167692702,
+      "delta_vs_old_native_ci_high": -0.1705131698799106,
+      "delta_vs_new_native": -0.19829167000436868,
+      "delta_vs_new_native_ci_low": -0.22393138752602607,
+      "delta_vs_new_native_ci_high": -0.17149844521939753,
+      "ridge_alpha": 1.0,
+      "calib_val_cosine": 0.9146429114769496,
+      "n_calib_overlap_removed": 0,
+      "n_docs": 3633
+    },
+    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --new-model BAAI/bge-base-en-v1.5 --direction query_to_old_index --dataset nfcorpus --calib ag_news --n-calib 5000 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/emb-e5-large-bge-base-query-nfcorpus",
+    "evaluator_commit": null
+  },
+  "failure_modes": [
+    "mapped retrieval is significantly worse than old_native (delta -0.197)",
+    "dropping add_mu_tgt improves retrieval"
+  ],
+  "notes": "Per-query metrics: bge-base-en-v1.5-to-e5-large-v2-query_to_old_index-nfcorpus.per_query.jsonl. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
+  "attribution": {
+    "author": "Plato's Key Index (platoskey.dev)",
+    "author_url": null,
+    "source_url": null,
+    "verified_by": null,
+    "date": "2026-12-01"
+  }
+}

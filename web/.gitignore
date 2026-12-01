@@ -1,0 +1,5 @@
+node_modules/
+dist/
+public/spec/
+src/data/registry.json
+src/data/registry.json.*.tmp

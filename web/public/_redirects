@@ -1,0 +1,10 @@
+# Cloudflare Pages redirects.
+#
+# Client routes (/, /:owner/:name, /requests, /new, /docs) need no rule here: with no
+# 404.html in the build output, Pages serves /index.html for every path that is not a
+# file. A catch-all "/* /index.html 200" is rejected by Pages as an infinite loop.
+
+# v0 addresses
+/submit    /new      301
+/spec      /docs     301
+/failures  /         301

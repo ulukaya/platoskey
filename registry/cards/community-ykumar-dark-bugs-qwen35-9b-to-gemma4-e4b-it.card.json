@@ -1,0 +1,98 @@
+{
+  "schema_version": "0.1.0",
+  "id": "community-ykumar-dark-bugs-qwen35-9b-to-gemma4-e4b-it",
+  "track": "llm",
+  "status": "author_reported",
+  "title": "Dark Bugs (Yogesh Kumar): Qwen3.5-9B Probe & Steering → Gemma-4-E4B-it",
+  "summary": "Transfers a linear bug-detection probe and conditional steering direction from Qwen3.5-9B (L21/32) into Gemma-4-E4B-it (L23/42) using PCA-subspace Procrustes on just 160 bug-free code anchors. Ranks 37/37 missed local bugs above working twins (0.91 AUROC), beats Gemma's verdict overall (0.892 vs 0.837), but fails on language quirks (0.57) and concurrency/temporal bugs (~0.50).",
+  "direction": "donor_to_recipient_patch",
+  "regime": "instruct_to_instruct_chat",
+  "donor": {
+    "model_id": "Qwen/Qwen3.5-9B",
+    "revision": null,
+    "family": "qwen3.5",
+    "variant": "instruct",
+    "dim": 4096,
+    "dtype": "bfloat16",
+    "layer": 21,
+    "hook": "post_block_residual",
+    "token_position": "last_token",
+    "prompt_template": "code_review_yes_no",
+    "prefix": null,
+    "normalize_input": false,
+    "license": "apache-2.0"
+  },
+  "recipient": {
+    "model_id": "google/gemma-4-E4B-it",
+    "revision": null,
+    "family": "gemma-4",
+    "variant": "instruct",
+    "dim": 2560,
+    "dtype": "bfloat16",
+    "layer": 23,
+    "hook": "post_block_residual",
+    "token_position": "last_token",
+    "prompt_template": "code_review_yes_no",
+    "prefix": null,
+    "normalize_input": false,
+    "license": "gemma"
+  },
+  "transform": {
+    "method": "low_rank_svd",
+    "apply_order": ["center_src", "matmul_W"],
+    "matrix_orientation": "col_vector_Wx",
+    "rank": 160,
+    "ridge_lambda": null,
+    "tensor_format": "external_none",
+    "artifact_url": "https://ykumar.me/blog/dark-bugs/",
+    "artifact_sha256": null,
+    "tensor_names": {},
+    "fixture": null
+  },
+  "calibration": {
+    "dataset_id": "160-clean-functions (Python/JS/Rust)",
+    "dataset_hash": null,
+    "n_samples": 160,
+    "split_strategy": "clean_anchors_disjoint_from_eval",
+    "leak_filtered": true,
+    "outlier_filtered": false
+  },
+  "evaluation": {
+    "dataset_id": "240-matched-python-bug-pairs (T1/T2/T3)",
+    "dataset_hash": null,
+    "n_eval": 240,
+    "primary_metric": "auroc",
+    "primary_metric_label": "Overall Probe AUROC (240 Pairs)",
+    "score": 0.892,
+    "ci_95": null,
+    "baselines": {
+      "gemma_native_verdict": 0.837,
+      "prompt_rephrase_is_code_correct": 0.884,
+      "t1_local_missed_bugs_auroc": 0.91,
+      "t2_language_quirks_transfer_auroc": 0.57,
+      "t2_language_quirks_gemma_native_probe": 0.76
+    },
+    "secondary_metrics": {
+      "t1_missed_bugs_ranked_above_twin": "37/37",
+      "conditional_steering_local_acc": "78.5% -> 83.0% (+10 bugs, +1 FP)",
+      "t3_concurrency_temporal_bugs": "~0.50 AUROC (coin flip for both native & transferred)",
+      "prompt_rephrase_recovery": "71% of missed bugs recovered by asking 'Is this code correct?'"
+    },
+    "repro_command": null,
+    "evaluator_commit": null
+  },
+  "failure_modes": [
+    "Cross-model probe alignment breaks on T2 language quirks (0.57 transferred vs. 0.76 Gemma native probe).",
+    "Both native and transferred probes collapse to a coin flip (~0.50) on T3 concurrency / distributed protocol bugs (reasoning bottleneck, not readout).",
+    "Unconditional additive steering (alpha=0.16) flips 36/80 missed bugs but inflates clean false positives from 4 to 19; conditional amplification is required.",
+    "Strong cheap baseline: simply rephrasing the prompt to 'Is this code correct?' lifts AUROC from 0.837 to 0.884 (recovering 71% of misses) without touching activations."
+  ],
+  "notes": "Crucial evidence that PCA-subspace Procrustes (M = P_G R* P_Q^T) transfers linear probes and conditional steering across different instruction-tuned model families—and cleanly separates readout failures (T1) from reasoning failures (T3).",
+  "attribution": {
+    "author": "Yogesh Kumar",
+    "author_url": "https://ykumar.me/",
+    "source_url": "https://ykumar.me/blog/dark-bugs/",
+    "verified_by": null,
+    "date": "2026-11-30"
+  }
+}

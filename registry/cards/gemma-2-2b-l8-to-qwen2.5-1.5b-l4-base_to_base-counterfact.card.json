@@ -1,0 +1,130 @@
+{
+  "schema_version": "0.1.0",
+  "id": "gemma-2-2b-l8-to-qwen2.5-1.5b-l4-base_to_base-counterfact",
+  "track": "llm",
+  "status": "verified_original",
+  "title": "google/gemma-2-2b L8 -> Qwen/Qwen2.5-1.5B L4 factual patch (base_to_base)",
+  "summary": "Held-out transfer accuracy 0.356 on 180 subject-disjoint test pairs (self-swap 0.406, shuffled 0.044, random-orthogonal 0.017, mean-key 0.017).",
+  "direction": "donor_to_recipient_patch",
+  "regime": "base_to_base",
+  "donor": {
+    "model_id": "google/gemma-2-2b",
+    "family": "gemma",
+    "variant": "base",
+    "dim": 2304,
+    "layer": 8,
+    "hook": "resid_post",
+    "token_position": "subject_last_token",
+    "prompt_template": "raw",
+    "dtype": "float16"
+  },
+  "recipient": {
+    "model_id": "Qwen/Qwen2.5-1.5B",
+    "family": "qwen2.5",
+    "variant": "base",
+    "dim": 1536,
+    "layer": 4,
+    "hook": "resid_post",
+    "token_position": "subject_last_token",
+    "prompt_template": "raw",
+    "dtype": "float16"
+  },
+  "transform": {
+    "method": "scaled_procrustes",
+    "apply_order": [
+      "center_src",
+      "matmul_W",
+      "scale",
+      "add_mu_tgt"
+    ],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "safetensors",
+    "tensor_names": {
+      "W": "W",
+      "mu_src": "mu_src",
+      "mu_tgt": "mu_tgt",
+      "scale": "scale"
+    },
+    "fixture": {
+      "seed": 1337,
+      "input_head": [
+        0.42702218288430505,
+        0.58981803590693,
+        -0.5917667377142937,
+        -0.07023838069483368,
+        -0.5417335456194572,
+        0.3253169958944968,
+        -0.2670701674188134,
+        -0.8125637422356964
+      ],
+      "expected_output_head": [
+        0.6322817717979079,
+        -0.24626988393461846,
+        -0.31393117869846343,
+        -0.04853358484136722,
+        -0.047520731687349535,
+        0.5147501148933413,
+        -0.12833457018237082,
+        0.5746896229023938
+      ],
+      "atol": 0.0001
+    },
+    "artifact_sha256": "1983b815d3aa21f12cae0473276d402ed3949ab625668d834de7b040af8fe715",
+    "artifact_url": "gemma-2-2b-l8-to-qwen2.5-1.5b-l4-base_to_base-counterfact.safetensors"
+  },
+  "calibration": {
+    "dataset_id": "NeelNanda/counterfact-tracing",
+    "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
+    "n_samples": 3032,
+    "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+    "leak_filtered": true,
+    "outlier_filtered": true
+  },
+  "evaluation": {
+    "dataset_id": "NeelNanda/counterfact-tracing",
+    "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
+    "n_eval": 180,
+    "primary_metric": "transfer_accuracy",
+    "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
+    "score": 0.35555555555555557,
+    "ci_95": [
+      0.2408690521925251,
+      0.451229346970889
+    ],
+    "baselines": {
+      "self_swap": 0.40555555555555556,
+      "shuffled_control": 0.044444444444444446,
+      "random_orthogonal": 0.016666666666666666,
+      "mean_key": 0.016666666666666666,
+      "unpatched": 0.0
+    },
+    "secondary_metrics": {
+      "dark_memory_recovery": 0.23423423423423423,
+      "dark_memory_k": 26,
+      "dark_memory_n": 111,
+      "val_transfer_accuracy": 0.4339622641509434,
+      "n_val_pairs": 106,
+      "l_donor": 8,
+      "l_recip": 4,
+      "n_layer_grid": 42,
+      "n_leak_dropped": 1934,
+      "n_outliers_dropped": 23,
+      "self_swap_ci_low": 0.30833176691729325,
+      "self_swap_ci_high": 0.49193548387096775,
+      "n_target_clusters": 75
+    },
+    "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b --recipient Qwen/Qwen2.5-1.5B --regime base_to_base --max-facts 6000 --layer-min-frac 0.15 --layer-max-frac 0.60 --layer-stride 2 --max-val-pairs 200 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/llm-gemma2-2b-to-qwen25-1.5b-base",
+    "evaluator_commit": null
+  },
+  "failure_modes": [],
+  "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes",
+  "attribution": {
+    "author": "Plato's Key Index (platoskey.dev)",
+    "author_url": null,
+    "source_url": null,
+    "verified_by": null,
+    "date": "2026-12-01"
+  }
+}

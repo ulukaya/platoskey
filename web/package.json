@@ -1,0 +1,36 @@
+{
+  "name": "platoskey-index",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-registry.mjs",
+    "predev": "node scripts/sync-registry.mjs",
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "prebuild": "node scripts/sync-registry.mjs",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "check:ui": "node scripts/check-ui.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.17",
+    "@types/node": "22.20.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "playwright-core": "1.65.1",
+    "typescript": "^5.9.0",
+    "vite": "^8.0.0",
+    "vitest": "5.1.1"
+  }
+}

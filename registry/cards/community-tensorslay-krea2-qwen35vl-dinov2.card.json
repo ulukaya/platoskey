@@ -1,0 +1,79 @@
+{
+  "schema_version": "0.1.0",
+  "id": "community-tensorslay-krea2-qwen35vl-dinov2",
+  "track": "vision",
+  "status": "author_reported",
+  "title": "TensorSlay: Krea-2 → Qwen3.5-VL & DINOv2 Representation Alignment",
+  "summary": "Community vision experiment mapping Krea-2 representations into Qwen3.5's vision tower with a single rotation, reporting 39/40 matching agreement against DINOv2.",
+  "direction": "vision_to_vision",
+  "regime": "out_of_domain",
+  "donor": {
+    "model_id": "Krea-2 Vision Encoder",
+    "revision": null,
+    "family": "krea",
+    "variant": "vision",
+    "dim": 1024,
+    "dtype": "bfloat16",
+    "layer": null,
+    "hook": "pooled_output",
+    "token_position": "cls",
+    "prompt_template": null,
+    "prefix": null,
+    "normalize_input": true,
+    "license": "unknown"
+  },
+  "recipient": {
+    "model_id": "Qwen3.5-VL / DINOv2",
+    "revision": null,
+    "family": "qwen3.5-vl",
+    "variant": "vision",
+    "dim": 1024,
+    "dtype": "bfloat16",
+    "layer": null,
+    "hook": "pooled_output",
+    "token_position": "cls",
+    "prompt_template": null,
+    "prefix": null,
+    "normalize_input": true,
+    "license": "apache-2.0"
+  },
+  "transform": {
+    "method": "orthogonal_procrustes",
+    "apply_order": ["l2_normalize_src", "center_src", "matmul_W", "l2_normalize_out"],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "external_none",
+    "artifact_url": "https://x.com/TensorSlay/status/2127049783697408457",
+    "artifact_sha256": null,
+    "tensor_names": {},
+    "fixture": null
+  },
+  "evaluation": {
+    "dataset_id": "author-reported-40-sample-match",
+    "dataset_hash": null,
+    "n_eval": 40,
+    "primary_metric": "top1_match_rate",
+    "primary_metric_label": "DINOv2 Match Rate (39/40)",
+    "score": 0.975,
+    "ci_95": null,
+    "baselines": {},
+    "secondary_metrics": {
+      "sample_size": "n=40 (small sample)"
+    },
+    "repro_command": null,
+    "evaluator_commit": null
+  },
+  "failure_modes": [
+    "Small evaluation sample (n=40); no published code, calibration split hash, or downstream VQA/sampler evaluation yet.",
+    "Pooled embedding agreement does not establish patch-grid spatial fidelity inside downstream diffusion samplers or VLMs."
+  ],
+  "notes": "Credited upstream X experiment; awaits pinned code and larger downstream evaluation for verified status.",
+  "attribution": {
+    "author": "@TensorSlay",
+    "author_url": "https://x.com/TensorSlay",
+    "source_url": "https://x.com/TensorSlay/status/2127105386570494134",
+    "verified_by": null,
+    "date": "2026-11-29"
+  }
+}

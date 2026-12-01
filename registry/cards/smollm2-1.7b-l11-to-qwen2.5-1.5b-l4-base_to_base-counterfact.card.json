@@ -1,0 +1,130 @@
+{
+  "schema_version": "0.1.0",
+  "id": "smollm2-1.7b-l11-to-qwen2.5-1.5b-l4-base_to_base-counterfact",
+  "track": "llm",
+  "status": "verified_original",
+  "title": "HuggingFaceTB/SmolLM2-1.7B L11 -> Qwen/Qwen2.5-1.5B L4 factual patch (base_to_base)",
+  "summary": "Held-out transfer accuracy 0.367 on 150 subject-disjoint test pairs (self-swap 0.473, shuffled 0.027, random-orthogonal 0.013, mean-key 0.013).",
+  "direction": "donor_to_recipient_patch",
+  "regime": "base_to_base",
+  "donor": {
+    "model_id": "HuggingFaceTB/SmolLM2-1.7B",
+    "family": "smollm2",
+    "variant": "base",
+    "dim": 2048,
+    "layer": 11,
+    "hook": "resid_post",
+    "token_position": "subject_last_token",
+    "prompt_template": "raw",
+    "dtype": "float16"
+  },
+  "recipient": {
+    "model_id": "Qwen/Qwen2.5-1.5B",
+    "family": "qwen2.5",
+    "variant": "base",
+    "dim": 1536,
+    "layer": 4,
+    "hook": "resid_post",
+    "token_position": "subject_last_token",
+    "prompt_template": "raw",
+    "dtype": "float16"
+  },
+  "transform": {
+    "method": "scaled_procrustes",
+    "apply_order": [
+      "center_src",
+      "matmul_W",
+      "scale",
+      "add_mu_tgt"
+    ],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "safetensors",
+    "tensor_names": {
+      "W": "W",
+      "mu_src": "mu_src",
+      "mu_tgt": "mu_tgt",
+      "scale": "scale"
+    },
+    "fixture": {
+      "seed": 1337,
+      "input_head": [
+        0.42702218288430505,
+        0.58981803590693,
+        -0.5917667377142937,
+        -0.07023838069483368,
+        -0.5417335456194572,
+        0.3253169958944968,
+        -0.2670701674188134,
+        -0.8125637422356964
+      ],
+      "expected_output_head": [
+        -0.6031928504391711,
+        -0.34764635132175814,
+        -0.499821966202626,
+        0.629199922133739,
+        0.7470360585164011,
+        0.27819911774631245,
+        -0.5240962962246947,
+        0.37680701284765383
+      ],
+      "atol": 0.0001
+    },
+    "artifact_sha256": "9bd29546108fe71820fee548ea8b376f9a42d5c7a22be5ae21cf443d4e3f6865",
+    "artifact_url": "smollm2-1.7b-l11-to-qwen2.5-1.5b-l4-base_to_base-counterfact.safetensors"
+  },
+  "calibration": {
+    "dataset_id": "NeelNanda/counterfact-tracing",
+    "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
+    "n_samples": 3026,
+    "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+    "leak_filtered": true,
+    "outlier_filtered": true
+  },
+  "evaluation": {
+    "dataset_id": "NeelNanda/counterfact-tracing",
+    "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
+    "n_eval": 150,
+    "primary_metric": "transfer_accuracy",
+    "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
+    "score": 0.36666666666666664,
+    "ci_95": [
+      0.22016135522291969,
+      0.4842264752791068
+    ],
+    "baselines": {
+      "self_swap": 0.47333333333333333,
+      "shuffled_control": 0.02666666666666667,
+      "random_orthogonal": 0.013333333333333334,
+      "mean_key": 0.013333333333333334,
+      "unpatched": 0.0
+    },
+    "secondary_metrics": {
+      "dark_memory_recovery": 0.24489795918367346,
+      "dark_memory_k": 12,
+      "dark_memory_n": 49,
+      "val_transfer_accuracy": 0.32,
+      "n_val_pairs": 100,
+      "l_donor": 11,
+      "l_recip": 4,
+      "n_layer_grid": 42,
+      "n_leak_dropped": 1934,
+      "n_outliers_dropped": 40,
+      "self_swap_ci_low": 0.37591635338345863,
+      "self_swap_ci_high": 0.5547945205479452,
+      "n_target_clusters": 65
+    },
+    "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B --recipient Qwen/Qwen2.5-1.5B --regime base_to_base --max-facts 6000 --layer-min-frac 0.15 --layer-max-frac 0.60 --layer-stride 2 --max-val-pairs 200 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/llm-smollm2-1.7b-to-qwen25-1.5b-base",
+    "evaluator_commit": null
+  },
+  "failure_modes": [],
+  "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes",
+  "attribution": {
+    "author": "Plato's Key Index (platoskey.dev)",
+    "author_url": null,
+    "source_url": null,
+    "verified_by": null,
+    "date": "2026-12-01"
+  }
+}

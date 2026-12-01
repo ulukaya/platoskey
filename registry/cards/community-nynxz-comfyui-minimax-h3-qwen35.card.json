@@ -1,0 +1,81 @@
+{
+  "schema_version": "0.1.0",
+  "id": "community-nynxz-comfyui-minimax-h3-qwen35",
+  "track": "vision",
+  "status": "author_reported",
+  "title": "ComfyUI-PlatoKeys: Qwen3.5 / Gemma 4 → MiniMax-H3 & Krea-2 Encoders",
+  "summary": "Popular ComfyUI node pack and safetensors key collection swapping heavy native diffusion text encoders (e.g. MiniMax-H3 32B) for smaller Qwen 3.5 (0.8B–9B) or Gemma 4 encoders to cut VRAM usage locally.",
+  "direction": "encoder_swap",
+  "regime": "out_of_domain",
+  "donor": {
+    "model_id": "Qwen/Qwen3.5-4B / Gemma-4 (Swapped Text Encoder)",
+    "revision": null,
+    "family": "qwen3.5",
+    "variant": "diffusion_encoder",
+    "dim": 2560,
+    "dtype": "bfloat16",
+    "layer": null,
+    "hook": "multi_layer_stack",
+    "token_position": "sequence_aligned",
+    "prompt_template": "diffusion_prompt",
+    "prefix": null,
+    "normalize_input": false,
+    "license": "apache-2.0"
+  },
+  "recipient": {
+    "model_id": "MiniMax-H3 / Krea-2 Native Text Encoder Space",
+    "revision": null,
+    "family": "diffusion",
+    "variant": "diffusion_encoder",
+    "dim": 4096,
+    "dtype": "bfloat16",
+    "layer": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    "hook": "multi_layer_stack",
+    "token_position": "sequence_aligned",
+    "prompt_template": "diffusion_prompt",
+    "prefix": null,
+    "normalize_input": false,
+    "license": "varies"
+  },
+  "transform": {
+    "method": "multi_layer_ridge",
+    "apply_order": ["center_src", "matmul_W", "add_bias"],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "safetensors",
+    "artifact_url": "https://huggingface.co/nynxz/PlatoKeys",
+    "artifact_sha256": null,
+    "tensor_names": {},
+    "fixture": null
+  },
+  "evaluation": {
+    "dataset_id": "community-calibration-prompts (cosine / R^2 only)",
+    "dataset_hash": null,
+    "n_eval": null,
+    "primary_metric": "cosine_similarity",
+    "primary_metric_label": "Reported Encoder Cosine (Unverified Downstream)",
+    "score": 0.96,
+    "ci_95": null,
+    "baselines": {},
+    "secondary_metrics": {
+      "downstream_image_eval": "UNMEASURED (cosine/R^2 only)",
+      "actual_method": "Multi-layer ridge / trained projector + optional LoRA (not pure Procrustes)"
+    },
+    "repro_command": null,
+    "evaluator_commit": null
+  },
+  "failure_modes": [
+    "Not pure orthogonal Procrustes: uses multi-layer ridge regression (targeting up to 12 encoder layers with cross-tokenizer span alignment), and some community packs add trained projectors or LoRAs.",
+    "Scored only by encoder cosine similarity / R^2—which Hazy Research showed does not guarantee functional downstream fidelity.",
+    "No standardized prompt-adherence or aesthetic benchmark (e.g. GenEval / CLIPScore / human preference) published yet."
+  ],
+  "notes": "Direct link to upstream ComfyUI node pack and Hugging Face safetensors artifacts. Listed as Author-Reported until a pinned sampler-level visual benchmark is run.",
+  "attribution": {
+    "author": "Nynxz (ComfyUI-PlatoKeys)",
+    "author_url": "https://github.com/Nynxz/ComfyUI-PlatoKeys",
+    "source_url": "https://huggingface.co/nynxz/PlatoKeys",
+    "verified_by": null,
+    "date": "2026-11-29"
+  }
+}

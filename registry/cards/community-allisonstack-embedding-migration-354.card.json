@@ -1,0 +1,80 @@
+{
+  "schema_version": "0.1.0",
+  "id": "community-allisonstack-embedding-migration-354",
+  "track": "embeddings",
+  "status": "author_reported",
+  "title": "Allison Stack Study: 354 Cross-Domain Embedding Migration Runs",
+  "summary": "Public Hugging Face benchmark and repository covering 354 embedding-migration evaluations across 6 models, multiple linear fit methods (Procrustes and least-squares for unequal dimensions), and cross-domain document translation.",
+  "direction": "doc_to_new_index",
+  "regime": "out_of_domain",
+  "donor": {
+    "model_id": "6-Model Embedding Suite (allison-stack)",
+    "revision": null,
+    "family": "multi-family",
+    "variant": "embedding",
+    "dim": 768,
+    "dtype": "float32",
+    "layer": null,
+    "hook": "pooled_output",
+    "token_position": "mean_pool",
+    "prompt_template": "raw",
+    "prefix": null,
+    "normalize_input": true,
+    "license": "open"
+  },
+  "recipient": {
+    "model_id": "6-Model Embedding Suite (allison-stack)",
+    "revision": null,
+    "family": "multi-family",
+    "variant": "embedding",
+    "dim": 1024,
+    "dtype": "float32",
+    "layer": null,
+    "hook": "pooled_output",
+    "token_position": "mean_pool",
+    "prompt_template": "raw",
+    "prefix": null,
+    "normalize_input": true,
+    "license": "open"
+  },
+  "transform": {
+    "method": "lstsq",
+    "apply_order": ["center_src", "matmul_W", "add_mu_tgt", "l2_normalize_out"],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "external_none",
+    "artifact_url": "https://github.com/allison-stack/embedding-migration",
+    "artifact_sha256": null,
+    "tensor_names": {},
+    "fixture": null
+  },
+  "evaluation": {
+    "dataset_id": "cross-domain-retrieval (354 runs)",
+    "dataset_hash": null,
+    "n_eval": 354,
+    "primary_metric": "ndcg_at_10",
+    "primary_metric_label": "Evaluated Runs Logged",
+    "score": null,
+    "ci_95": null,
+    "baselines": {},
+    "secondary_metrics": {
+      "total_evaluations": 354,
+      "unequal_dim_solver": "least_squares (not pure orthogonal Procrustes)"
+    },
+    "repro_command": null,
+    "evaluator_commit": null
+  },
+  "failure_modes": [
+    "Uses least-squares rather than orthogonal Procrustes when source and target dimensions differ—important to distinguish when comparing solvers.",
+    "Focuses on document-vector translation (which still requires rebuilding the ANN index) rather than query-side mapping into an untouched index."
+  ],
+  "notes": "Indexed with explicit solver provenance so practitioners do not conflate document translation with untouched-index query mapping.",
+  "attribution": {
+    "author": "allison-stack",
+    "author_url": "https://github.com/allison-stack",
+    "source_url": "https://github.com/allison-stack/embedding-migration",
+    "verified_by": null,
+    "date": "2026-11-28"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schema_version": "0.1.0",
+  "id": "community-hanxiao-embedding-adapters-56pairs",
+  "track": "embeddings",
+  "status": "author_reported",
+  "title": "Han Xiao Benchmark: 8 Embedding Models (56 Pairs + R^2048 Hub)",
+  "summary": "Comprehensive 8-model, 56-directed-pair Procrustes embedding compatibility study including calibration sweeps, 336 chaining triples, and a shared R^2048 hub. Best pairs reach ~95% NDCG@10 retention; 56-pair mean retention is 0.77–0.84 of native.",
+  "direction": "doc_to_new_index",
+  "regime": "out_of_domain",
+  "donor": {
+    "model_id": "jinaai/jina-embeddings-v5-text-small (8-model suite)",
+    "revision": null,
+    "family": "jina",
+    "variant": "embedding",
+    "dim": 1024,
+    "dtype": "float32",
+    "layer": null,
+    "hook": "pooled_output",
+    "token_position": "mean_pool",
+    "prompt_template": "task_adapter",
+    "prefix": null,
+    "normalize_input": true,
+    "license": "apache-2.0"
+  },
+  "recipient": {
+    "model_id": "intfloat/e5-large-v2 (8-model suite)",
+    "revision": null,
+    "family": "e5",
+    "variant": "embedding",
+    "dim": 1024,
+    "dtype": "float32",
+    "layer": null,
+    "hook": "pooled_output",
+    "token_position": "mean_pool",
+    "prompt_template": "passage: {text}",
+    "prefix": "passage: ",
+    "normalize_input": true,
+    "license": "mit"
+  },
+  "transform": {
+    "method": "orthogonal_procrustes",
+    "apply_order": ["l2_normalize_src", "center_src", "matmul_W", "l2_normalize_out"],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "npz",
+    "artifact_url": "https://github.com/hanxiao/embedding-compatibility-adapters",
+    "artifact_sha256": null,
+    "tensor_names": {
+      "W": "R",
+      "mu_src": "mu_src"
+    },
+    "fixture": null
+  },
+  "calibration": {
+    "dataset_id": "calibration-sweep (up to 5,000 texts)",
+    "dataset_hash": null,
+    "n_samples": 5000,
+    "split_strategy": "disjoint_corpus",
+    "leak_filtered": true,
+    "outlier_filtered": false
+  },
+  "evaluation": {
+    "dataset_id": "NanoBEIR (56 directed pairs)",
+    "dataset_hash": null,
+    "n_eval": null,
+    "primary_metric": "ndcg_retention_mean",
+    "primary_metric_label": "56-Pair Mean Retention (of Native)",
+    "score": 0.81,
+    "ci_95": null,
+    "baselines": {
+      "native_reindex": 1.0,
+      "best_pair_jina_to_e5": 0.95
+    },
+    "secondary_metrics": {
+      "mean_retention_range": "0.77–0.84 across variants",
+      "hub_2048_delta_vs_pairwise": "within 0.001 nDCG",
+      "chains_losing_over_5pct": "~20% of 336 triples",
+      "mixed_index_penalty_at_25pct": "-0.247 nDCG"
+    },
+    "repro_command": null,
+    "evaluator_commit": null
+  },
+  "failure_modes": [
+    "The viral 95% NDCG@10 headline is a best pair (jina-v5-small -> e5-large), not typical; 56-pair mean retention is 0.77–0.84.",
+    "Mixing adapted and native vectors inside the same index collapses retrieval (-0.247 nDCG at 25% migrated).",
+    "Adding the target mean vector (mu_tgt) hurts anisotropic targets by ~0.08 nDCG (unlike LLM activation patching, which requires it).",
+    "Uncentered anisotropic sources drop to 0.14–0.50 retention; under 1,000 calibration texts degrades fit."
+  ],
+  "notes": "Foundational embedding-migration benchmark. Our platoskey loader supports Han Xiao's .npz format (allow_pickle=False) directly.",
+  "attribution": {
+    "author": "Han Xiao (Jina AI)",
+    "author_url": "https://github.com/hanxiao",
+    "source_url": "https://github.com/hanxiao/embedding-compatibility-adapters",
+    "verified_by": null,
+    "date": "2026-11-26"
+  }
+}

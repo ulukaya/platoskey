@@ -1,0 +1,130 @@
+{
+  "schema_version": "0.1.0",
+  "id": "qwen2.5-1.5b-instruct-l8-to-qwen2.5-0.5b-instruct-l3-instruct_to_instruct_raw-counterfact",
+  "track": "llm",
+  "status": "verified_original",
+  "title": "Qwen/Qwen2.5-1.5B-Instruct L8 -> Qwen/Qwen2.5-0.5B-Instruct L3 factual patch (instruct_to_instruct_raw)",
+  "summary": "Held-out transfer accuracy 0.369 on 111 subject-disjoint test pairs (self-swap 0.306, shuffled 0.036, random-orthogonal 0.036, mean-key 0.027).",
+  "direction": "donor_to_recipient_patch",
+  "regime": "instruct_to_instruct_raw",
+  "donor": {
+    "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "family": "qwen2.5",
+    "variant": "instruct",
+    "dim": 1536,
+    "layer": 8,
+    "hook": "resid_post",
+    "token_position": "subject_last_token",
+    "prompt_template": "raw",
+    "dtype": "float16"
+  },
+  "recipient": {
+    "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "family": "qwen2.5",
+    "variant": "instruct",
+    "dim": 896,
+    "layer": 3,
+    "hook": "resid_post",
+    "token_position": "subject_last_token",
+    "prompt_template": "raw",
+    "dtype": "float16"
+  },
+  "transform": {
+    "method": "scaled_procrustes",
+    "apply_order": [
+      "center_src",
+      "matmul_W",
+      "scale",
+      "add_mu_tgt"
+    ],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "safetensors",
+    "tensor_names": {
+      "W": "W",
+      "mu_src": "mu_src",
+      "mu_tgt": "mu_tgt",
+      "scale": "scale"
+    },
+    "fixture": {
+      "seed": 1337,
+      "input_head": [
+        0.42702218288430505,
+        0.58981803590693,
+        -0.5917667377142937,
+        -0.07023838069483368,
+        -0.5417335456194572,
+        0.3253169958944968,
+        -0.2670701674188134,
+        -0.8125637422356964
+      ],
+      "expected_output_head": [
+        -0.013479196609876093,
+        0.11293549139308118,
+        0.18327188562646113,
+        -0.18873172984120923,
+        -0.2816942114781364,
+        -0.17444364914964033,
+        -0.009887945454976454,
+        -0.1824356689205644
+      ],
+      "atol": 0.0001
+    },
+    "artifact_sha256": "661f00481aa6f757f25f43958ad7a33994299ad0facae53961b632870a51d4a3",
+    "artifact_url": "qwen2.5-1.5b-instruct-l8-to-qwen2.5-0.5b-instruct-l3-instruct_to_instruct_raw-counterfact.safetensors"
+  },
+  "calibration": {
+    "dataset_id": "NeelNanda/counterfact-tracing",
+    "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
+    "n_samples": 3032,
+    "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+    "leak_filtered": true,
+    "outlier_filtered": true
+  },
+  "evaluation": {
+    "dataset_id": "NeelNanda/counterfact-tracing",
+    "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
+    "n_eval": 111,
+    "primary_metric": "transfer_accuracy",
+    "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
+    "score": 0.36936936936936937,
+    "ci_95": [
+      0.24050632911392406,
+      0.46153846153846156
+    ],
+    "baselines": {
+      "self_swap": 0.3063063063063063,
+      "shuffled_control": 0.036036036036036036,
+      "random_orthogonal": 0.036036036036036036,
+      "mean_key": 0.02702702702702703,
+      "unpatched": 0.0
+    },
+    "secondary_metrics": {
+      "dark_memory_recovery": 0.23711340206185566,
+      "dark_memory_k": 23,
+      "dark_memory_n": 97,
+      "val_transfer_accuracy": 0.4714285714285714,
+      "n_val_pairs": 70,
+      "l_donor": 8,
+      "l_recip": 3,
+      "n_layer_grid": 42,
+      "n_leak_dropped": 1934,
+      "n_outliers_dropped": 24,
+      "self_swap_ci_low": 0.21793478260869564,
+      "self_swap_ci_high": 0.38740097856477157,
+      "n_target_clusters": 44
+    },
+    "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --recipient Qwen/Qwen2.5-0.5B-Instruct --regime instruct_to_instruct_raw --max-facts 6000 --layer-min-frac 0.15 --layer-max-frac 0.60 --layer-stride 2 --max-val-pairs 200 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/llm-qwen25-1.5b-it-to-0.5b-it-raw",
+    "evaluator_commit": null
+  },
+  "failure_modes": [],
+  "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes",
+  "attribution": {
+    "author": "Plato's Key Index (platoskey.dev)",
+    "author_url": null,
+    "source_url": null,
+    "verified_by": null,
+    "date": "2026-12-01"
+  }
+}

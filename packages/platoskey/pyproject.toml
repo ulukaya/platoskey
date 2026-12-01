@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "platoskey"
+version = "0.1.0"
+description = "Key Card v0 tooling: fit, verify, load, and evaluate cross-model linear representation maps (Plato's Keys)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "safetensors>=0.4",
+    "click>=8.1",
+]
+
+[project.optional-dependencies]
+llm = ["torch>=2.1", "transformers>=4.40", "datasets>=2.16", "accelerate>=0.26"]
+embeddings = ["torch>=2.1", "sentence-transformers>=2.6", "datasets>=2.16"]
+test = ["pytest>=7"]
+
+[project.scripts]
+platoskey = "platoskey.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+platoskey = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

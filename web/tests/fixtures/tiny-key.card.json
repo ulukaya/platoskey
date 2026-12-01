@@ -1,0 +1,83 @@
+{
+  "schema_version": "0.1.0",
+  "id": "tiny-fixture-key",
+  "track": "embeddings",
+  "status": "author_reported",
+  "title": "Tiny fixture key (tests only)",
+  "direction": "query_to_old_index",
+  "regime": null,
+  "donor": {
+    "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+    "family": "minilm",
+    "variant": "embedding",
+    "dim": 6,
+    "revision": "c9745ed1d9f207416be6d2e6f8de32d1f16199bf"
+  },
+  "recipient": {
+    "model_id": "BAAI/bge-base-en-v1.5",
+    "family": "bge",
+    "variant": "embedding",
+    "dim": 4,
+    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+  },
+  "transform": {
+    "method": "scaled_procrustes",
+    "apply_order": [
+      "center_src",
+      "matmul_W",
+      "scale",
+      "add_mu_tgt"
+    ],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "safetensors",
+    "tensor_names": {
+      "W": "W",
+      "mu_src": "mu_src",
+      "mu_tgt": "mu_tgt",
+      "scale": "scale"
+    },
+    "fixture": {
+      "seed": 1337,
+      "input_head": [
+        0.42702218288430505,
+        0.58981803590693,
+        -0.5917667377142937,
+        -0.07023838069483368,
+        -0.5417335456194572,
+        0.3253169958944968
+      ],
+      "expected_output_head": [
+        1.7738892077660826,
+        -0.26006757931146546,
+        -0.03701183398861513,
+        -0.6865396132509924
+      ],
+      "atol": 0.0001
+    },
+    "artifact_sha256": "bd33c34f303091f82ecfb6ff7c66d20e5492d2a4dec7058183f98ba586b909e1",
+    "artifact_url": "tiny-key.safetensors"
+  },
+  "evaluation": {
+    "dataset_id": "synthetic",
+    "primary_metric": "cosine",
+    "score": 0.91,
+    "ci_95": [
+      0.88,
+      0.94
+    ],
+    "baselines": {
+      "old_native": 0.95,
+      "shuffled_control": 0.02
+    },
+    "evaluator_commit": null
+  },
+  "attribution": {
+    "author": "platoskey tests",
+    "author_url": null,
+    "source_url": null,
+    "verified_by": null,
+    "date": "2026-12-01"
+  }
+}

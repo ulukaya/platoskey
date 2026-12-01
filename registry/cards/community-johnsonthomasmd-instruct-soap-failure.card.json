@@ -1,0 +1,81 @@
+{
+  "schema_version": "0.1.0",
+  "id": "community-johnsonthomasmd-instruct-clinical-soap-failure",
+  "track": "llm",
+  "status": "failed_or_limited",
+  "title": "Failure Report: Clinical SOAP Note Generation on Instruct Models",
+  "summary": "Community medical trial testing Plato's Key on instruction-tuned models: single-hop factual recall partially transferred, but long-form structured clinical SOAP note generation failed.",
+  "direction": "donor_to_recipient_patch",
+  "regime": "instruct_to_instruct_chat",
+  "donor": {
+    "model_id": "Instruction-Tuned Donor LLM (Community Trial)",
+    "revision": null,
+    "family": "instruct-trial",
+    "variant": "instruct",
+    "dim": 4096,
+    "dtype": "bfloat16",
+    "layer": null,
+    "hook": "post_block_residual",
+    "token_position": "last_subject_token",
+    "prompt_template": "chat_template",
+    "prefix": null,
+    "normalize_input": false,
+    "license": "unknown"
+  },
+  "recipient": {
+    "model_id": "Instruction-Tuned Recipient LLM (Community Trial)",
+    "revision": null,
+    "family": "instruct-trial",
+    "variant": "instruct",
+    "dim": 4096,
+    "dtype": "bfloat16",
+    "layer": null,
+    "hook": "post_block_residual",
+    "token_position": "last_subject_token",
+    "prompt_template": "chat_template",
+    "prefix": null,
+    "normalize_input": false,
+    "license": "unknown"
+  },
+  "transform": {
+    "method": "scaled_procrustes",
+    "apply_order": ["center_src", "matmul_W", "scale", "add_mu_tgt"],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "external_none",
+    "artifact_url": "https://x.com/JohnsonThomasMD/status/2127544221343293805",
+    "artifact_sha256": null,
+    "tensor_names": {},
+    "fixture": null
+  },
+  "evaluation": {
+    "dataset_id": "clinical-soap-notes (qualitative)",
+    "dataset_hash": null,
+    "n_eval": null,
+    "primary_metric": "task_success",
+    "primary_metric_label": "Clinical SOAP Generation",
+    "score": 0.0,
+    "ci_95": null,
+    "baselines": {},
+    "secondary_metrics": {
+      "single_hop_instruct_recall": "partial success (qualitative)",
+      "structured_clinical_generation": "failed"
+    },
+    "repro_command": null,
+    "evaluator_commit": null
+  },
+  "failure_modes": [
+    "Single-token mid-layer rotation does not transfer multi-sentence structured clinical synthesis (SOAP notes).",
+    "Illustrates the hard boundary between single-hop factual recall patching and full generation/reasoning transfer.",
+    "Qualitative report without published checkpoint SHAs or numeric benchmark denominator."
+  ],
+  "notes": "Indexed explicitly in the Failures & Limits view to counter overbroad claims that Plato's Key transfers arbitrary domain competence or long-form generation.",
+  "attribution": {
+    "author": "@JohnsonThomasMD",
+    "author_url": "https://x.com/JohnsonThomasMD",
+    "source_url": "https://x.com/JohnsonThomasMD/status/2127544221343293805",
+    "verified_by": null,
+    "date": "2026-11-30"
+  }
+}
