@@ -1,33 +1,35 @@
 {
   "schema_version": "0.1.0",
-  "id": "qwen2.5-1.5b-instruct-l8-to-qwen2.5-0.5b-instruct-l9-instruct_to_instruct_chat-counterfact",
+  "id": "qwen2.5-1.5b-to-0.5b-base",
   "track": "llm",
   "status": "verified_original",
-  "title": "Qwen/Qwen2.5-1.5B-Instruct L8 -> Qwen/Qwen2.5-0.5B-Instruct L9 factual patch (instruct_to_instruct_chat)",
-  "summary": "Held-out transfer accuracy 0.389 on 198 subject-disjoint test pairs (self-swap 0.444, shuffled 0.010, random-orthogonal 0.025, mean-key 0.025).",
+  "title": "Qwen/Qwen2.5-1.5B L8 -> Qwen/Qwen2.5-0.5B L3 factual patch (base_to_base)",
+  "summary": "Held-out transfer accuracy 0.378 on 111 subject-disjoint test pairs (self-swap 0.243, shuffled 0.018, random-orthogonal 0.018, mean-key 0.018).",
   "direction": "donor_to_recipient_patch",
-  "regime": "instruct_to_instruct_chat",
+  "regime": "base_to_base",
   "donor": {
-    "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "model_id": "Qwen/Qwen2.5-1.5B",
     "family": "qwen2.5",
-    "variant": "instruct",
+    "variant": "base",
     "dim": 1536,
     "layer": 8,
     "hook": "resid_post",
     "token_position": "subject_last_token",
-    "prompt_template": "chat",
-    "dtype": "float16"
+    "prompt_template": "raw",
+    "dtype": "float16",
+    "revision": "8faed761d45a263340a0528343f099c05c9a4323"
   },
   "recipient": {
-    "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "model_id": "Qwen/Qwen2.5-0.5B",
     "family": "qwen2.5",
-    "variant": "instruct",
+    "variant": "base",
     "dim": 896,
-    "layer": 9,
+    "layer": 3,
     "hook": "resid_post",
     "token_position": "subject_last_token",
-    "prompt_template": "chat",
-    "dtype": "float16"
+    "prompt_template": "raw",
+    "dtype": "float16",
+    "revision": "060db6499f32faf8b98477b0a26969ef7d8b9987"
   },
   "transform": {
     "method": "scaled_procrustes",
@@ -60,24 +62,24 @@
         -0.8125637422356964
       ],
       "expected_output_head": [
-        0.07485563899704899,
-        0.07460888158552272,
-        0.1507999365740214,
-        -0.19794174939474626,
-        0.04064715792980761,
-        -0.3947662063397742,
-        -0.15440052260438153,
-        0.04421548927288939
+        -0.012276272728132205,
+        0.11577344619201603,
+        0.20632432334124728,
+        -0.08030833334895841,
+        -0.26075943337174823,
+        -0.17299064347705398,
+        -0.09226081548345119,
+        -0.25628946831045696
       ],
       "atol": 0.0001
     },
-    "artifact_sha256": "bd396ba1303c5682fd8b8946a2815564224ed2cf4821a77cd69aa208bdc9bd01",
-    "artifact_url": "qwen2.5-1.5b-instruct-l8-to-qwen2.5-0.5b-instruct-l9-instruct_to_instruct_chat-counterfact.safetensors"
+    "artifact_sha256": "68c0fd0a3ede9276eacaaf924f0e9a6b146c28f8bbcc17396350e5f703d4c440",
+    "artifact_url": "qwen2.5-1.5b-l8-to-qwen2.5-0.5b-l3-base_to_base-counterfact.safetensors"
   },
   "calibration": {
     "dataset_id": "NeelNanda/counterfact-tracing",
     "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
-    "n_samples": 3046,
+    "n_samples": 3032,
     "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
     "leak_filtered": true,
     "outlier_filtered": true
@@ -85,38 +87,38 @@
   "evaluation": {
     "dataset_id": "NeelNanda/counterfact-tracing",
     "dataset_hash": "e89ba21dabb9aab0690ec35f646d81c139708d74d3a7a588cce3b94ab0a6dd6e",
-    "n_eval": 198,
+    "n_eval": 111,
     "primary_metric": "transfer_accuracy",
     "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-    "score": 0.3888888888888889,
+    "score": 0.3783783783783784,
     "ci_95": [
-      0.2868559718969555,
-      0.45664459384319855
+      0.23074324324324325,
+      0.48769499178981934
     ],
     "baselines": {
-      "self_swap": 0.4444444444444444,
-      "shuffled_control": 0.010101010101010102,
-      "random_orthogonal": 0.025252525252525252,
-      "mean_key": 0.025252525252525252,
+      "self_swap": 0.24324324324324326,
+      "shuffled_control": 0.018018018018018018,
+      "random_orthogonal": 0.018018018018018018,
+      "mean_key": 0.018018018018018018,
       "unpatched": 0.0
     },
     "secondary_metrics": {
-      "dark_memory_recovery": 0.17218543046357615,
-      "dark_memory_k": 26,
-      "dark_memory_n": 151,
-      "val_transfer_accuracy": 0.45528455284552843,
-      "n_val_pairs": 123,
+      "dark_memory_recovery": 0.19101123595505617,
+      "dark_memory_k": 17,
+      "dark_memory_n": 89,
+      "val_transfer_accuracy": 0.410958904109589,
+      "n_val_pairs": 73,
       "l_donor": 8,
-      "l_recip": 9,
+      "l_recip": 3,
       "n_layer_grid": 42,
       "n_leak_dropped": 1934,
-      "n_outliers_dropped": 0,
-      "self_swap_ci_low": 0.37426810892261325,
-      "self_swap_ci_high": 0.5092303140012532,
-      "n_target_clusters": 71
+      "n_outliers_dropped": 23,
+      "self_swap_ci_low": 0.16160801564027372,
+      "self_swap_ci_high": 0.3014735060690943,
+      "n_target_clusters": 45
     },
-    "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --recipient Qwen/Qwen2.5-0.5B-Instruct --regime instruct_to_instruct_chat --max-facts 6000 --layer-min-frac 0.15 --layer-max-frac 0.60 --layer-stride 2 --max-val-pairs 200 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/llm-qwen25-1.5b-it-to-0.5b-it-chat",
-    "evaluator_commit": null
+    "repro_command": null,
+    "evaluator_commit": "8dba0b5712effeaea7e6a547a5bfbec558ef9774"
   },
   "failure_modes": [],
   "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes",

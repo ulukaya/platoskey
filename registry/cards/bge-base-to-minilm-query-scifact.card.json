@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "id": "bge-base-en-v1.5-to-all-minilm-l6-v2-query_to_old_index-scifact",
+  "id": "bge-base-to-minilm-query-scifact",
   "track": "embeddings",
   "status": "verified_original",
   "title": "BAAI/bge-base-en-v1.5 -> sentence-transformers/all-MiniLM-L6-v2 (query_to_old_index, scifact)",
@@ -14,7 +14,8 @@
     "dim": 768,
     "prefix": "Represent this sentence for searching relevant passages: ",
     "normalize_input": true,
-    "token_position": "pooled"
+    "token_position": "pooled",
+    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
   },
   "recipient": {
     "model_id": "sentence-transformers/all-MiniLM-L6-v2",
@@ -22,7 +23,8 @@
     "variant": "embedding",
     "dim": 384,
     "normalize_input": true,
-    "token_position": "pooled"
+    "token_position": "pooled",
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
   },
   "transform": {
     "method": "scaled_procrustes",
@@ -115,8 +117,8 @@
       "n_calib_overlap_removed": 0,
       "n_docs": 5183
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --new-model BAAI/bge-base-en-v1.5 --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/emb-minilm-bge-base-query-scifact",
-    "evaluator_commit": null
+    "repro_command": null,
+    "evaluator_commit": "8dba0b5712effeaea7e6a547a5bfbec558ef9774"
   },
   "failure_modes": [
     "mapped retrieval is significantly worse than old_native (delta -0.361)",

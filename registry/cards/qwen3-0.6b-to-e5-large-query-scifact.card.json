@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "id": "qwen3-embedding-0.6b-to-e5-large-v2-query_to_old_index-scifact",
+  "id": "qwen3-0.6b-to-e5-large-query-scifact",
   "track": "embeddings",
   "status": "verified_original",
   "title": "Qwen/Qwen3-Embedding-0.6B -> intfloat/e5-large-v2 (query_to_old_index, scifact)",
@@ -15,7 +15,8 @@
     "prefix": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
     "prompt_template": "query",
     "normalize_input": true,
-    "token_position": "pooled"
+    "token_position": "pooled",
+    "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
   },
   "recipient": {
     "model_id": "intfloat/e5-large-v2",
@@ -24,7 +25,8 @@
     "dim": 1024,
     "prefix": "query: ",
     "normalize_input": true,
-    "token_position": "pooled"
+    "token_position": "pooled",
+    "revision": "f169b11e22de13617baa190a028a32f3493550b6"
   },
   "transform": {
     "method": "scaled_procrustes",
@@ -117,8 +119,8 @@
       "n_calib_overlap_removed": 0,
       "n_docs": 5183
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --new-model Qwen/Qwen3-Embedding-0.6B --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/emb-e5-large-qwen3-0.6b-query-scifact",
-    "evaluator_commit": null
+    "repro_command": null,
+    "evaluator_commit": "8dba0b5712effeaea7e6a547a5bfbec558ef9774"
   },
   "failure_modes": [
     "mapped retrieval is significantly worse than old_native (delta -0.401)",

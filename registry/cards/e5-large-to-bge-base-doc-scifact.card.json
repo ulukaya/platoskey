@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "id": "e5-large-v2-to-bge-base-en-v1.5-doc_to_new_index-scifact",
+  "id": "e5-large-to-bge-base-doc-scifact",
   "track": "embeddings",
   "status": "verified_original",
   "title": "intfloat/e5-large-v2 -> BAAI/bge-base-en-v1.5 (doc_to_new_index, scifact)",
@@ -14,7 +14,8 @@
     "dim": 1024,
     "prefix": "passage: ",
     "normalize_input": true,
-    "token_position": "pooled"
+    "token_position": "pooled",
+    "revision": "f169b11e22de13617baa190a028a32f3493550b6"
   },
   "recipient": {
     "model_id": "BAAI/bge-base-en-v1.5",
@@ -22,7 +23,8 @@
     "variant": "embedding",
     "dim": 768,
     "normalize_input": true,
-    "token_position": "pooled"
+    "token_position": "pooled",
+    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
   },
   "transform": {
     "method": "scaled_procrustes",
@@ -115,8 +117,8 @@
       "n_calib_overlap_removed": 0,
       "n_docs": 5183
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --new-model BAAI/bge-base-en-v1.5 --direction doc_to_new_index --dataset scifact --calib ag_news --n-calib 5000 --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir /Users/ulukaya/platoskey/artifacts/runs/emb-e5-large-bge-base-doc-scifact",
-    "evaluator_commit": null
+    "repro_command": null,
+    "evaluator_commit": "8dba0b5712effeaea7e6a547a5bfbec558ef9774"
   },
   "failure_modes": [
     "mapped retrieval is significantly worse than old_native (delta -0.181)"
