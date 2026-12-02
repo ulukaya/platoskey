@@ -1,8 +1,57 @@
 # platoskey
 
-Python package and CLI for Key Card v0 (`spec/key-card-v0.schema.json`): fit, verify, load and evaluate cross-model linear representation maps.
+Python package and CLI for Key Card v0: fit, verify, load, evaluate and re-run cross-model linear representation maps ("Plato's Keys"). Independent and unofficial; Plato's Key is research by Vivien Cheng, Jerry Liu, Morris Yau and Chris Ré at [Stanford Hazy Research](https://hazyresearch.stanford.edu/blog/2026-11-25-platos-key).
+
+A key is a `.safetensors` file plus a `.card.json` that says exactly how to apply it and what evidence backs it. The format is specified in `spec/SPEC.md` of the repository.
 
 ```bash
-pip install -e packages/platoskey
-platoskey --help
+pip install platoskey                 # numpy, scipy, safetensors, click
+pip install "platoskey[llm]"          # adds torch and transformers for eval-llm and reproduce
+pip install "platoskey[embeddings]"   # adds sentence-transformers for eval-embeddings and reproduce
 ```
+
+## Fit and verify a key from paired vectors
+
+```bash
+platoskey fit --src old.npy --tgt new.npy --out keys/my-key --donor-model org/old --recipient-model org/new
+platoskey verify keys/my-key.card.json        # schema, SHA-256 of the weights, numerical fixture
+platoskey transform --key keys/my-key.card.json --in vectors.npy --out mapped.npy
+```
+
+```python
+from platoskey import load_key
+
+key = load_key("keys/my-key.card.json")       # raises unless the file is exactly what the card describes
+mapped = key.apply(vectors)                   # (n, d_in) -> (n, d_out)
+```
+
+`load_key` also reads third-party `.safetensors` and `.npz` maps (`plato-maps`, `nynxz/PlatoKeys`, `hanxiao/embedding-compatibility-adapters`), never with pickle.
+
+## Use a published key, and check its card yourself
+
+```bash
+platoskey pull owner/name                     # downloads, checks SHA-256 and fixture, then caches
+platoskey reproduce owner/name                # repeats the card's held-out test on this machine
+platoskey reproduce owner/name --attest       # and reports the score you measured to the hub
+```
+
+`reproduce` fits nothing. It rebuilds the evaluation data and stops if its hash differs from the card's, loads both models at the commits the card pins (safetensors weights, no remote code), applies the published key, and prints whether your score lies inside the card's 95% interval. It works for cards written by the two harnesses below.
+
+## Evaluate a pair of models
+
+```bash
+# One donor hidden state patched into the recipient; layers chosen on validation, test scored once.
+platoskey eval-llm --donor Qwen/Qwen2.5-1.5B --recipient Qwen/Qwen2.5-0.5B --regime base_to_base --out-dir runs/qwen
+
+# Search an index built by the old model with queries from the new one, calibrated on a sample of that index.
+platoskey eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --new-model BAAI/bge-base-en-v1.5 \
+  --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --out-dir runs/minilm
+```
+
+Each run writes the key, its card, a per-example log and a summary. The card reports the score next to its reference (self-swap, or the index's own model) and its controls (shuffled pairs, a random rotation, the mean), how many layer pairs tie with the selected one, and whether the selection sits on the edge of the searched range.
+
+## Security
+
+Weights are read with safetensors only. A card's shell text is never executed. Hub tokens are stored per origin with mode 0600 and sent only to that origin. `reproduce` and `attest` refuse cards whose models are not pinned to a commit.
+
+Apache-2.0.

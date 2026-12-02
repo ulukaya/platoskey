@@ -1,4 +1,4 @@
-import { HANDLE_RE, isClosedApi, SHA256_RE, TRACKS } from '../../../../shared/card';
+import { HANDLE_RE, isClosedApi, referenceScore, SHA256_RE, topControl, TRACKS } from '../../../../shared/card';
 import type { KeyCard, Track } from '../../../../shared/card';
 import { authenticate, requireScope } from '../_lib/auth';
 import type { Ctx } from '../_lib/context';
@@ -16,14 +16,6 @@ import { isFiniteNumber, isInt, isObj, shortText, validateCard, validateName } f
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function bestBaseline(card: KeyCard): { name: string; value: number } | null {
-  let best: { name: string; value: number } | null = null;
-  for (const [name, value] of Object.entries(card.evaluation.baselines ?? {})) {
-    if (typeof value === 'number' && (!best || value > best.value)) best = { name, value };
-  }
-  return best;
-}
-
 const summary = (key: PublishedKey) => ({
   owner: key.owner,
   name: key.name,
@@ -34,7 +26,8 @@ const summary = (key: PublishedKey) => ({
   primary_metric: key.card.evaluation.primary_metric,
   score: key.card.evaluation.score,
   ci_95: key.card.evaluation.ci_95 ?? null,
-  best_baseline: bestBaseline(key.card),
+  reference: referenceScore(key.card),
+  top_control: topControl(key.card.evaluation),
   reproductions_count: key.reproductions_count,
   pulls: key.pulls,
   artifact_bytes: key.artifact_bytes,

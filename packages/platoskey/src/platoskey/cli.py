@@ -269,7 +269,8 @@ def _index_entry(card: dict, rel: str, rep: dict) -> dict:
 @click.option("--cards-dir", required=True, type=click.Path(exists=True, file_okay=False))
 @click.option("--out", "out_path", required=True, type=click.Path(dir_okay=False))
 @click.option("--require-weights/--allow-missing-weights", default=False, show_default=True,
-              help="Fail when a card's local weights are missing (cards whose weights are present are always fully verified).")
+              help="Fail when a card names a local safetensors file that is missing. Cards that point at a URL or "
+                   "carry no weights are unaffected; weights that are present are always fully verified.")
 def build_index(cards_dir, out_path, require_weights) -> None:
     """Aggregate every *.card.json under CARDS_DIR into an index, validating each card."""
     root = Path(cards_dir)
@@ -280,14 +281,16 @@ def build_index(cards_dir, out_path, require_weights) -> None:
         if rep["schema_errors"]:
             failures.append(f"{rel}: schema: {rep['schema_errors']}")
             continue
+        card = load_card(p)
         if "weights_error" in rep:
-            if require_weights:
+            tr = card["transform"]
+            local = tr.get("tensor_format", "safetensors") == "safetensors" and "://" not in (tr.get("artifact_url") or "")
+            if require_weights and local:
                 failures.append(f"{rel}: {rep['weights_error']}")
                 continue
         elif not rep["ok"]:
             failures.append(f"{rel}: sha256_ok={rep['sha256_ok']} fixture={rep['fixture_message']}")
             continue
-        card = load_card(p)
         if card["id"] in seen:
             failures.append(f"{rel}: duplicate id {card['id']!r} (also {seen[card['id']]})")
             continue

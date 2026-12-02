@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "packages/platoskey[test]"
+      - run: pytest packages/platoskey/tests
+
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e packages/platoskey
+      - name: Every card validates; cards with weights in the repository verify
+        run: platoskey build-index --cards-dir registry/cards --out "$RUNNER_TEMP/index.json"
+      - name: The quickstart key verifies
+        run: platoskey verify registry/cards/bge-base-to-minilm-query-scifact-index.card.json
+      - name: FINDINGS.md is what the published evidence generates
+        run: |
+          python scripts/analyze_runs.py --out "$RUNNER_TEMP/FINDINGS.md"
+          diff -u docs/FINDINGS.md "$RUNNER_TEMP/FINDINGS.md"
+      - name: No local paths in published data
+        run: "! git grep -nIE '/(Users|home)/[A-Za-z0-9_.-]+/' -- registry docs README.md"
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:ui

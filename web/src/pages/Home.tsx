@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { TRACKS } from '../../shared/card';
+import { referenceScore, topControl, TRACKS } from '../../shared/card';
 import type { RequestRow, Track } from '../../shared/card';
 import { Status } from '../components';
-import { baselineLabel, bestBaseline, formatCount, formatScore, shortModel, trackLabels } from '../format';
+import { formatCount, formatScore, shareOfReference, shortModel, trackLabels } from '../format';
 import { useLoad } from '../hub';
 import type { Hub, KeyListItem } from '../hub/types';
 import { keyPath, navigate } from '../router';
@@ -36,7 +36,9 @@ const contains = (haystack: string, needle: string) => haystack.toLowerCase().in
 
 function KeyRowLink({ item }: { item: KeyListItem }) {
   const { evaluation } = item;
-  const baseline = bestBaseline(evaluation);
+  const share = shareOfReference(evaluation.score, referenceScore(item));
+  const control = topControl(evaluation);
+  const context = [share, control && `control ${formatScore(evaluation, control.value)}`].filter(Boolean).join(' · ');
   return (
     <li data-row>
       <a className="key-row" href={keyPath(item.owner, item.name)}>
@@ -48,7 +50,7 @@ function KeyRowLink({ item }: { item: KeyListItem }) {
         </span>
         <span className="key-score mono">
           <strong>{formatScore(evaluation, evaluation.score)}</strong>
-          {baseline && <span className="muted"> vs {formatScore(evaluation, baseline.value)} {baselineLabel(baseline.name)}</span>}
+          {context && <span className="muted"> · {context}</span>}
         </span>
         <span className="key-repro">
           {item.reproductions_count > 0
@@ -126,7 +128,7 @@ export function Home({ hub, search }: { hub: Hub; search: string }) {
       {keys.state === 'ready' && (rows.length ? (
         <>
           <div className="key-head" aria-hidden="true">
-            <span>Key</span><span>Score vs best baseline</span><span>Reproduced</span><span>Lookups</span>
+            <span>Key</span><span>Score · share of reference · top control</span><span>Reproduced</span><span>Lookups</span>
           </div>
           <ul className="key-list">{rows.map((item) => <KeyRowLink key={`${item.owner}/${item.name}`} item={item} />)}</ul>
         </>

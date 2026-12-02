@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { httpsUrl } from '../shared/card';
-import type { Endpoint, Evaluation, KeyCard } from '../shared/card';
-import { baselineLabel, formatScore, isControl, metricLabel, numericScore, readable } from './format';
+import { httpsUrl, isControl } from '../shared/card';
+import type { Endpoint, Evaluation, KeyCard, NamedScore } from '../shared/card';
+import { baselineLabel, formatScore, metricLabel, numericScore, readable, shareOfReference } from './format';
 
 /** Renders a link only for https:// URLs; anything else is shown as plain text. */
 export function ExternalLink({ url, children }: { url: string | null | undefined; children: ReactNode }) {
@@ -50,13 +50,17 @@ export function CopyBlock({ text, label = 'Shell' }: { text: string; label?: str
   );
 }
 
-/** Score against every baseline the card reports, with the 95% CI on the key's own bar. */
-export function ScoreChart({ evaluation }: { evaluation: Evaluation }) {
+/**
+ * Score against every baseline the card reports, with the 95% CI on the key's own bar.
+ * `reference` is the same operation without a cross-model map; controls are what is left without the right map.
+ */
+export function ScoreChart({ evaluation, reference }: { evaluation: Evaluation; reference: NamedScore | null }) {
   const ci = evaluation.ci_95;
+  const share = shareOfReference(evaluation.score, reference);
   const rows = [
     { label: 'This key', value: evaluation.score, kind: 'primary' },
     ...Object.entries(evaluation.baselines).map(([name, value]) => ({
-      label: baselineLabel(name),
+      label: `${baselineLabel(name)}${name === reference?.name ? ' (reference)' : ''}`,
       value,
       kind: isControl(name) ? 'control' : 'baseline',
     })),
@@ -85,6 +89,7 @@ export function ScoreChart({ evaluation }: { evaluation: Evaluation }) {
             <div className="chart-value mono" role="cell">
               {formatScore(evaluation, value)}
               {kind === 'primary' && ci && <small>95% CI {ci.map((edge) => numericScore(evaluation, edge)).join(' – ')}</small>}
+              {kind === 'primary' && share && <small>{share}</small>}
             </div>
           </div>
         );

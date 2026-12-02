@@ -26,6 +26,7 @@ export function createStaticHub(): Hub {
       pulls: key.pulls,
       reproductions_count: key.reproductions_count,
       evaluation: key.card.evaluation,
+      direction: key.card.direction,
     })),
     getKey: async (owner, name) =>
       keys.find((key) => key.owner.toLowerCase() === owner.toLowerCase() && key.name === name) ?? null,

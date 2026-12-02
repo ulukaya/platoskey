@@ -151,14 +151,70 @@ export function closedApiSides(card: Pick<KeyCard, 'donor' | 'recipient'>): Arra
   return (['donor', 'recipient'] as const).filter((side) => isClosedApi(card[side]));
 }
 
+export interface NamedScore {
+  name: string;
+  value: number;
+}
+
+/** Baselines that show what the score is without the right map (shuffled pairs, a random rotation, the mean, no patch). */
+export const isControl = (name: string) => /control|shuffl|random|mean_key|unpatched/i.test(name);
+
 /**
- * The only shell text the site ever offers for copying. It is built from the slug and
- * nothing else: both halves are restricted to [A-Za-z0-9._-], so no author-supplied
- * string can reach a user's terminal.
+ * The same operation done without a cross-model map: the recipient patched with its own
+ * state, or the searched space's own model. A key is read as a share of this, which is why
+ * it is a reference and not a baseline to beat (it is measured, though, not a ceiling).
+ */
+export function referenceScore(card: Pick<KeyCard, 'direction' | 'evaluation'>): NamedScore | null {
+  const name = { donor_to_recipient_patch: 'self_swap', query_to_old_index: 'old_native', doc_to_new_index: 'new_native' }[card.direction];
+  const value = name === undefined ? null : card.evaluation.baselines[name];
+  return name !== undefined && typeof value === 'number' ? { name, value } : null;
+}
+
+/** The highest-scoring control. */
+export function topControl(evaluation: Pick<Evaluation, 'baselines'>): NamedScore | null {
+  let top: NamedScore | null = null;
+  for (const [name, value] of Object.entries(evaluation.baselines)) {
+    if (isControl(name) && typeof value === 'number' && (!top || value > top.value)) top = { name, value };
+  }
+  return top;
+}
+
+/** Marks a card whose evaluation `platoskey reproduce` can repeat. */
+export function harnessOf(card: Pick<KeyCard, 'evaluation'>): string | null {
+  const harness = card.evaluation.secondary_metrics?.['protocol.harness'];
+  return typeof harness === 'string' && /^platoskey\.[a-z_]+\/\d+$/.test(harness) ? harness : null;
+}
+
+function slug(owner: string, name: string): string {
+  if (!HANDLE_RE.test(owner) || !NAME_RE.test(name)) throw new Error('invalid key slug');
+  return `${owner}/${name}`;
+}
+
+/**
+ * The only text the site ever offers for copying is built here, from the slug and from
+ * integers the card validator has checked. Both halves of a slug are restricted to
+ * [A-Za-z0-9._-], so no author-supplied string can reach a user's terminal or editor.
  */
 export function pullCommand(owner: string, name: string): string {
-  if (!HANDLE_RE.test(owner) || !NAME_RE.test(name)) throw new Error('invalid key slug');
-  return `platoskey pull ${owner}/${name}`;
+  return `platoskey pull ${slug(owner, name)}`;
+}
+
+export function reproduceCommand(owner: string, name: string): string {
+  return `platoskey reproduce ${slug(owner, name)}`;
+}
+
+const wholeNumber = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : '?');
+
+/** Three lines of Python that apply the key, with the shapes and layers the card declares. */
+export function usageSnippet(owner: string, name: string, card: Pick<KeyCard, 'track' | 'direction' | 'donor' | 'recipient'>): string {
+  const head = `from platoskey import pull_key\nkey = pull_key("${slug(owner, name)}")\n`;
+  const shapes = `(n, ${wholeNumber(card.donor.dim)}) -> (n, ${wholeNumber(card.recipient.dim)})`;
+  if (card.direction === 'donor_to_recipient_patch') {
+    return `${head}recipient_state = key.apply(donor_state)  # donor layer ${wholeNumber(card.donor.layer)} -> recipient layer ${wholeNumber(card.recipient.layer)}, ${shapes}`;
+  }
+  if (card.direction === 'query_to_old_index') return `${head}old_space_queries = key.apply(new_queries)  # search the old index with these, ${shapes}`;
+  if (card.direction === 'doc_to_new_index') return `${head}new_space_docs = key.apply(old_docs)  # index these for the new model, ${shapes}`;
+  return `${head}mapped = key.apply(vectors)  # ${shapes}`;
 }
 
 /** https:// URL with no embedded credentials, or undefined. */

@@ -6,7 +6,9 @@ evaluate-only path that ``platoskey reproduce`` is built on.
 """
 
 import hashlib
+import importlib.util
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -384,3 +386,60 @@ def test_embeddings_evaluate_only_reproduces_the_card_and_checks_the_dataset(enc
     assert len(res["log_sha256"]) == 64
     with pytest.raises(E.ReproduceError, match="dataset_hash"):
         E.evaluate_embeddings_key(key.card, key, tmp_path / "rep2", old_encoder=old, new_encoder=new, data=toy_beir(2))
+
+
+# --------------------------------------------------------------------------- registry and findings scripts
+
+SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
+
+
+def _script(name: str):
+    path = SCRIPTS / f"{name}.py"
+    if not path.is_file():
+        pytest.skip("scripts/ not present")
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_published_evidence_regenerates_the_findings(toy, encoders, tmp_path):
+    fs, donor, recip = toy
+    old, new = encoders
+    runs, registry = tmp_path / "runs", tmp_path / "registry"
+    for slug, regime in (("toy-base", "base_to_base"), ("toy-it", "instruct_to_instruct_raw")):
+        L.run_llm_eval("toy/donor", "toy/recipient", regime, runs / slug, donor_lm=donor, recipient_lm=recip,
+                       factset=fs, n_boot=100, card_id=slug)
+    g = rng(3)
+    calib = [" ".join(f"w{j}" for j in g.choice(600, 6, replace=False)) for _ in range(300)]
+    E.run_embeddings_eval("fake/old", "fake/new", "query_to_old_index", runs / "toy-emb", old_encoder=old, new_encoder=new,
+                          data=toy_beir(1), n_boot=100, calib_texts=calib, calib_sweep=(50,), card_id="toy-emb")
+    E.run_embeddings_eval("fake/old", "fake/new", "query_to_old_index", runs / "toy-emb-index", old_encoder=old,
+                          new_encoder=new, data=toy_beir(1), n_boot=100, calib_source="index_sample", n_calib=100,
+                          card_id="toy-emb-index")
+    (runs / "_scratch").mkdir()
+    publish, analyze = _script("publish_registry"), _script("analyze_runs")
+
+    assert publish.publish(runs, registry) == ["toy-base", "toy-emb", "toy-emb-index", "toy-it"]
+    log = registry / "evidence" / "toy-base" / "results.jsonl.gz"
+    first = log.read_bytes()
+    publish.publish(runs, registry)
+    assert log.read_bytes() == first  # no timestamp in the gzip header
+    assert load_key(registry / "cards" / "toy-emb.card.json").verified
+    assert {p.name for p in (registry / "evidence" / "toy-emb").iterdir()} == {"per_query.jsonl.gz", "learning_curve.json", "summary.json"}
+
+    text = analyze.render(registry)
+    assert text == analyze.render(registry)
+    card = load_card(registry / "cards" / "toy-base.card.json")
+    assert f"| `toy-base` | donor → recipient | base → base | 3 → 2 | {100 * card['evaluation']['score']:.1f}% (" in text
+    # The same toy models under two regimes agree on every common fact.
+    assert "| donor → recipient | `toy-base` | `toy-it` |" in text and "| 0 | 0 | 1.000 |" in text
+    assert "| new → old | query to old index | toy/beir |" in text and "own index sample, 90 texts" in text
+    analyze.main(["--registry", str(registry), "--out", str(tmp_path / "FINDINGS.md")])
+    assert (tmp_path / "FINDINGS.md").read_text(encoding="utf-8") == text
+
+    leaky = json.loads((runs / "toy-it" / "toy-it.card.json").read_text())
+    leaky["notes"] = "weights at /Users/someone/keys"
+    (runs / "toy-it" / "toy-it.card.json").write_text(json.dumps(leaky))
+    with pytest.raises(SystemExit, match="local path"):
+        publish.publish(runs, registry)

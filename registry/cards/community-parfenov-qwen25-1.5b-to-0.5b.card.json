@@ -60,7 +60,7 @@
   "evaluation": {
     "dataset_id": "counterfact-filtered",
     "dataset_hash": null,
-    "n_eval": null,
+    "n_eval": 238,
     "primary_metric": "transfer_accuracy",
     "primary_metric_label": "Factual Transfer Accuracy",
     "score": 0.332,
@@ -71,6 +71,7 @@
     "secondary_metrics": {
       "pre_outlier_filter_val_transfer": 0.15,
       "post_outlier_filter_val_transfer": 0.34,
+      "outlier_filter_pair": "Qwen2.5-0.5B and SmolLM2-360M, the post's first pair (not this card's pair)",
       "leaked_facts_fraction": "~33% dropped when answer appeared in subject"
     },
     "repro_command": null,
@@ -78,7 +79,7 @@
   },
   "failure_modes": [
     "Without filtering facts whose answer appears inside the subject string, roughly one-third of 'known' facts are leakage artifacts.",
-    "Just 4 first-token massive-activation outlier facts dropped validation transfer from 34% to 15% until filtered.",
+    "In the post's first pair (Qwen2.5-0.5B and SmolLM2-360M), four single-token subjects at the first position, where these models keep massive activations, held validation transfer at 15%; dropping them raised it to 34%.",
     "Layers with highest mKNN similarity almost never align with functional fact-swapping layers."
   ],
   "notes": "Serves as our harness acceptance gate target before running our own base-vs-instruct matrix.",

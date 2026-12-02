@@ -3,7 +3,8 @@
 // Serves dist/ with `vite preview` (which applies public/_headers, CSP included), loads
 // each of the five routes directly, and enforces the no-slop gates:
 //   /               >= 6 key rows above the fold, <= 40 words of non-data copy
-//   /:owner/:name   leads with `platoskey pull owner/name`; every copy box is hub-generated
+//   /:owner/:name   leads with `platoskey pull owner/name`; every copy box is hub-generated;
+//                   the score is stated against its reference; evidence links load
 //   every page      no console errors, no failed requests, no images, gradients or emoji,
 //                   at most two font families
 // Set CHECK_UI_SHOTS=<dir> to keep screenshots. Uses the installed Chrome.
@@ -131,8 +132,17 @@ try {
     await context.close();
   }
 
-  // Key pages: every key in the snapshot.
-  const allowedCommand = /^platoskey pull [A-Za-z0-9-]+\/[a-z0-9._-]+$/;
+  // Key pages: every key in the snapshot. A copy box may hold only text the site builds
+  // from the slug and from integers in the card: the pull command, three lines of Python
+  // that apply the key, and the reproduce command.
+  const slugPattern = '[A-Za-z0-9-]+/[a-z0-9._-]+';
+  const allowedCommand = new RegExp(`^(?:platoskey (?:pull|reproduce) ${slugPattern}`
+    + `|from platoskey import pull_key\\nkey = pull_key\\("${slugPattern}"\\)\\n[a-z_]+ = key\\.apply\\([a-z_]+\\)  # [a-z0-9 ,()>?-]+)$`);
+  const generated = (key) => [
+    `platoskey pull ${key.owner}/${key.name}`,
+    `from platoskey import pull_key\nkey = pull_key("${key.owner}/${key.name}")\n`,
+    ...(key.card.evaluation.secondary_metrics?.['protocol.harness'] ? [`platoskey reproduce ${key.owner}/${key.name}`] : []),
+  ];
   for (const [index, key] of snapshot.keys.entries()) {
     const path = `/${key.owner}/${key.name}`;
     if (index > 0) {
@@ -141,7 +151,9 @@ try {
       const page = await context.newPage();
       await page.goto(origin + path, { waitUntil: 'networkidle' });
       const boxes = await page.locator('.copy-block code').allTextContents();
-      check(boxes.length === 1 && boxes[0] === `platoskey pull ${key.owner}/${key.name}`, `${path} offers exactly the generated pull command`);
+      const expected = generated(key);
+      check(boxes.length === expected.length && boxes.every((text, box) => text.startsWith(expected[box]) && allowedCommand.test(text)),
+        `${path} offers exactly the generated pull, usage and reproduce text`);
       await context.close();
       continue;
     }
@@ -156,6 +168,13 @@ try {
     });
     check(facts.copyBoxes[0] === `platoskey pull ${key.owner}/${key.name}`, `${path} leads with "${facts.copyBoxes[0]}"`);
     check(facts.copyBoxes.every((text) => allowedCommand.test(text)), `${path} copy boxes contain only hub-generated commands`);
+    check(generated(key).every((text, box) => facts.copyBoxes[box]?.startsWith(text)) && facts.copyBoxes.length === generated(key).length,
+      `${path} offers the pull command, a usage snippet and the reproduce command`);
+    check(/\d+% of (self swap|old native|new native)/.test(facts.text) && facts.text.includes('(reference)'),
+      `${path} states the score as a share of its reference`);
+    const evidence = await page.locator('a[href^="/evidence/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+    const statuses = await Promise.all(evidence.map(async (href) => (await fetch(origin + href)).status));
+    check(evidence.length > 0 && statuses.every((status) => status === 200), `${path} links ${evidence.length} evidence file(s) that all load`);
     check(order.pull < order.chart && order.chart < order.repro && order.repro < order.failure && order.failure < order.file && order.file < order.card,
       `${path} orders pull command, chart, reproductions, failure modes, file, Key Card`);
     check(order.chartRows === 1 + Object.keys(key.card.evaluation.baselines).length, `${path} charts the score and all ${order.chartRows - 1} baselines`);

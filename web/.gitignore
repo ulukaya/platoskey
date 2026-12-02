@@ -1,5 +1,7 @@
 node_modules/
 dist/
 public/spec/
+public/evidence/
 src/data/registry.json
-src/data/registry.json.*.tmp
+src/data/evidence.json
+src/data/*.json.*.tmp

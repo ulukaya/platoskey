@@ -1,0 +1,146 @@
+{
+  "schema_version": "0.1.0",
+  "id": "qwen3-0.6b-to-e5-large-query-scifact-index",
+  "track": "embeddings",
+  "status": "verified_original",
+  "title": "Qwen/Qwen3-Embedding-0.6B -> intfloat/e5-large-v2 (query_to_old_index, scifact)",
+  "summary": "nDCG@10 0.5619 vs old_native 0.7222 / new_native 0.6994 on mteb/scifact (300 queries).",
+  "direction": "query_to_old_index",
+  "regime": "in_domain_index_sample",
+  "donor": {
+    "model_id": "Qwen/Qwen3-Embedding-0.6B",
+    "family": "qwen3",
+    "variant": "embedding",
+    "dim": 1024,
+    "prefix": "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
+    "prompt_template": "query",
+    "normalize_input": true,
+    "token_position": "pooled",
+    "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+  },
+  "recipient": {
+    "model_id": "intfloat/e5-large-v2",
+    "family": "e5",
+    "variant": "embedding",
+    "dim": 1024,
+    "prefix": "query: ",
+    "normalize_input": true,
+    "token_position": "pooled",
+    "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+  },
+  "transform": {
+    "method": "scaled_procrustes",
+    "apply_order": [
+      "l2_normalize_src",
+      "center_src",
+      "matmul_W",
+      "scale",
+      "add_mu_tgt",
+      "l2_normalize_out"
+    ],
+    "matrix_orientation": "row_vector_xW",
+    "rank": null,
+    "ridge_lambda": null,
+    "tensor_format": "safetensors",
+    "tensor_names": {
+      "W": "W",
+      "mu_src": "mu_src",
+      "mu_tgt": "mu_tgt",
+      "scale": "scale"
+    },
+    "fixture": {
+      "seed": 1337,
+      "input_head": [
+        0.42702218288430505,
+        0.58981803590693,
+        -0.5917667377142937,
+        -0.07023838069483368,
+        -0.5417335456194572,
+        0.3253169958944968,
+        -0.2670701674188134,
+        -0.8125637422356964
+      ],
+      "expected_output_head": [
+        -0.007638982611939572,
+        -0.06213933606558043,
+        0.038190461347739575,
+        0.0007731718445618154,
+        -0.04418022946860011,
+        0.042906607322524826,
+        -0.03940273609441647,
+        -0.031360141710503095
+      ],
+      "atol": 0.0001
+    },
+    "artifact_sha256": "6651514f7f6cb9d4b36388b5121849ab70e50c061e1b60b04c32c37362b4c197",
+    "artifact_url": "qwen3-0.6b-to-e5-large-query-scifact-index.safetensors"
+  },
+  "calibration": {
+    "dataset_id": "mteb/scifact:corpus-sample",
+    "dataset_hash": "dba75f2f7f022cdc3a31a2e836a687deaee62f8b0effb97df69b01ba91cf50d0",
+    "n_samples": 900,
+    "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+    "leak_filtered": true,
+    "outlier_filtered": false
+  },
+  "evaluation": {
+    "dataset_id": "mteb/scifact",
+    "dataset_hash": "af0be8b04c4dbe210c6a5a971a6f7987b5eb2b75dbee5d88ab8fad1136a438b9",
+    "n_eval": 300,
+    "primary_metric": "ndcg_at_10",
+    "primary_metric_label": "nDCG@10 (BEIR test qrels)",
+    "score": 0.5619352741038942,
+    "ci_95": [
+      0.5181699151924966,
+      0.6097681617593846
+    ],
+    "baselines": {
+      "old_native": 0.7221519907613544,
+      "new_native": 0.6993902530446886,
+      "scaled_procrustes_no_mu_tgt": 0.5787299346240031,
+      "ridge": 0.5163257346988788,
+      "shuffled_control": 0.0
+    },
+    "secondary_metrics": {
+      "recall_at_100.old_native": 0.9626666666666667,
+      "recall_at_100.new_native": 0.9533333333333334,
+      "recall_at_100.scaled_procrustes": 0.9093333333333333,
+      "recall_at_100.scaled_procrustes_no_mu_tgt": 0.9233333333333333,
+      "recall_at_100.ridge": 0.8970000000000001,
+      "recall_at_100.shuffled_control": 0.02666666666666667,
+      "delta_vs_old_native": -0.16021671665746012,
+      "delta_vs_old_native_ci_low": -0.1939298548480268,
+      "delta_vs_old_native_ci_high": -0.12362377384532407,
+      "delta_vs_new_native": -0.1374549789407944,
+      "delta_vs_new_native_ci_low": -0.17347682785090252,
+      "delta_vs_new_native_ci_high": -0.10206015737291065,
+      "ridge_alpha": 1.0,
+      "calib_val_cosine": 0.9047976365784445,
+      "selected_variant": "scaled_procrustes",
+      "holdout_mrr.scaled_procrustes": 0.985,
+      "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.965,
+      "calib_role": "doc",
+      "calib_fraction_of_index": 0.19293845263360987,
+      "n_calib_overlap_removed": 0,
+      "n_docs": 5183,
+      "protocol.harness": "platoskey.embeddings_beir/2",
+      "protocol.dataset": "scifact",
+      "protocol.seed": 0,
+      "protocol.prompts_sha256": "f695d9ccc2c4c98b76ffd59bacbada9dd7f8d61581183bfd0516b0f6d4aedbfc"
+    },
+    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen3-0.6b-to-e5-large-query-scifact-index",
+    "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+  },
+  "failure_modes": [
+    "mapped retrieval is significantly worse than old_native (delta -0.160)",
+    "dropping add_mu_tgt improves retrieval on the test queries (0.579 vs 0.562); the calibration hold-out preferred this variant"
+  ],
+  "notes": "Per-query metrics: qwen3-0.6b-to-e5-large-query-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
+  "attribution": {
+    "author": "Plato's Key Index (platoskey.dev)",
+    "author_url": null,
+    "source_url": null,
+    "verified_by": null,
+    "date": "2026-12-01"
+  }
+}

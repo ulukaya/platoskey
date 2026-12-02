@@ -1,0 +1,54 @@
+{
+  "direction": "doc_to_new_index",
+  "dataset": "mteb/scifact",
+  "calibration": "fancyzhx/ag_news",
+  "regime": "out_of_domain",
+  "old_native": 0.7221519907613544,
+  "new_native": 0.740391287918679,
+  "points": [
+    {
+      "n": 500,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.95898658008658,
+        "scaled_procrustes_no_mu_tgt": 0.9738333333333332
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.2984650252728254,
+        "scaled_procrustes_no_mu_tgt": 0.2638539526895097
+      }
+    },
+    {
+      "n": 1000,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.984,
+        "scaled_procrustes_no_mu_tgt": 0.9883333333333334
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.40962251733566685,
+        "scaled_procrustes_no_mu_tgt": 0.38426625182352886
+      }
+    },
+    {
+      "n": 2000,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.9907333333333334,
+        "scaled_procrustes_no_mu_tgt": 0.992
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.4800569318493882,
+        "scaled_procrustes_no_mu_tgt": 0.436436184285212
+      }
+    },
+    {
+      "n": 4500,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.992,
+        "scaled_procrustes_no_mu_tgt": 0.993
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.5406755820604591,
+        "scaled_procrustes_no_mu_tgt": 0.5020779840813205
+      }
+    }
+  ]
+}

@@ -74,7 +74,7 @@
       "svd_256_retention": 0.74,
       "dark_memory_recovery": "18% (267/1,463 qualifying cases)",
       "optimal_depth_band": "22%–38%",
-      "flexible_mlp_win_rate": "7%"
+      "other_maps_significantly_better": "7% of comparisons (ridge without rescaling, whitened rotation, trained MLP)"
     },
     "repro_command": null,
     "evaluator_commit": null
@@ -83,7 +83,7 @@
     "Evaluated only on base models <=27B; no instruction-tuned or chat models tested.",
     "Single-hop factual recall only; does not demonstrate multi-hop reasoning or free-form generation transfer.",
     "Standard geometric similarity (mKNN) selects the wrong layers (4.5% transfer accuracy).",
-    "Code, trained keys, and exact fact set not yet released publicly by authors as of 2026-12-01."
+    "The post links no code, trained keys or fact set as of 2026-12-01."
   ],
   "notes": "Foundational reference entry. 55% self-swap is an empirical intervention reference, not a theoretical 100% ceiling.",
   "attribution": {

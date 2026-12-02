@@ -4,7 +4,7 @@ import type { Evaluation, KeyRow, RequestRow } from '../../shared/card';
 export type KeyListItem = Pick<
   KeyRow,
   'owner' | 'name' | 'track' | 'donor_model' | 'recipient_model' | 'pulls' | 'reproductions_count'
-> & { evaluation: Evaluation };
+> & { evaluation: Evaluation; direction: string };
 
 export interface Session {
   userId: string;

@@ -7,7 +7,7 @@ import type { KeyRow, RequestRow } from '../../shared/card';
 import { ApiError } from './types';
 import type { Hub, KeyListItem, Session, TokenRow } from './types';
 
-const LIST_COLUMNS = 'owner,name,track,donor_model,recipient_model,pulls,reproductions_count,evaluation:card->evaluation';
+const LIST_COLUMNS = 'owner,name,track,donor_model,recipient_model,pulls,reproductions_count,evaluation:card->evaluation,direction:card->>direction';
 
 function toSession(session: SupabaseSession | null): Session | null {
   const handle = session?.user.user_metadata?.user_name;

@@ -537,10 +537,14 @@ describe('resolve and list', () => {
     expect(db.keys[0].pulls).toBe(0);
   });
 
-  it('lists published keys with score and best baseline', async () => {
+  it('lists published keys with score, the reference it is measured against and the top control', async () => {
     const response = await api('GET', '/keys?track=embeddings&limit=10');
     expect(response.body.keys).toHaveLength(1);
-    expect(response.body.keys[0]).toMatchObject({ slug: 'alice/tiny-key', score: 0.91, best_baseline: { name: 'old_native', value: 0.95 } });
+    expect(response.body.keys[0]).toMatchObject({
+      slug: 'alice/tiny-key', score: 0.91,
+      reference: { name: 'old_native', value: 0.95 }, top_control: { name: 'shuffled_control', value: 0.02 },
+    });
+    expect(response.body.keys[0]).not.toHaveProperty('best_baseline');
     expect((await api('GET', '/keys?track=audio')).status).toBe(422);
   });
 

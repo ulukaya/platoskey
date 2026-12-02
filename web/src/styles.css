@@ -98,7 +98,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .badge { display: inline-block; padding: .05rem .45rem; border-radius: 1rem; background: var(--accent-soft); color: var(--accent); font-size: .78rem; font-weight: 600; white-space: nowrap; }
 
 /* Home: dense key rows */
-.key-head, .key-row { display: grid; grid-template-columns: minmax(0, 1fr) 17rem 7.5rem 4.5rem; gap: 1rem; align-items: center; padding-inline: .5rem; }
+.key-head, .key-row { display: grid; grid-template-columns: minmax(0, 1fr) 23rem 6rem 4rem; gap: 1rem; align-items: center; padding-inline: .5rem; }
 .key-head { padding-block: .3rem; color: var(--muted); font-size: .75rem; }
 .key-head span:last-child, .key-pulls { text-align: right; }
 .key-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
@@ -124,7 +124,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .copy-block button:hover { background: var(--accent-soft); }
 
 .chart { display: grid; gap: .45rem; max-width: 46rem; }
-.chart-row { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 11rem; gap: .75rem; align-items: center; font-size: .82rem; }
+.chart-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 11rem; gap: .75rem; align-items: center; font-size: .82rem; }
 .chart-row.primary { font-weight: 650; }
 .bar-track { position: relative; height: .75rem; background: var(--panel); border-radius: 2px; }
 .bar-fill { position: absolute; height: 100%; border-radius: 2px; background: var(--bar); }

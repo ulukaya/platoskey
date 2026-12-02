@@ -4,17 +4,17 @@
   "track": "llm",
   "status": "failed_or_limited",
   "title": "Failure Report: Clinical SOAP Note Generation on Instruct Models",
-  "summary": "Community medical trial testing Plato's Key on instruction-tuned models: single-hop factual recall partially transferred, but long-form structured clinical SOAP note generation failed.",
+  "summary": "Thread testing Plato's Key on instruction-tuned medical models. It reports that swapping MedGemma-4B layer 24 into Gemma-3-1B layer 8 works for factual recall (a 29.7% figure is quoted), and that the same technique did not improve clinical SOAP note generation.",
   "direction": "donor_to_recipient_patch",
   "regime": "instruct_to_instruct_chat",
   "donor": {
-    "model_id": "Instruction-Tuned Donor LLM (Community Trial)",
+    "model_id": "MedGemma-4B",
     "revision": null,
-    "family": "instruct-trial",
+    "family": "gemma",
     "variant": "instruct",
-    "dim": 4096,
+    "dim": 2560,
     "dtype": "bfloat16",
-    "layer": null,
+    "layer": 24,
     "hook": "post_block_residual",
     "token_position": "last_subject_token",
     "prompt_template": "chat_template",
@@ -23,13 +23,13 @@
     "license": "unknown"
   },
   "recipient": {
-    "model_id": "Instruction-Tuned Recipient LLM (Community Trial)",
+    "model_id": "Gemma-3-1B",
     "revision": null,
-    "family": "instruct-trial",
+    "family": "gemma",
     "variant": "instruct",
-    "dim": 4096,
+    "dim": 1152,
     "dtype": "bfloat16",
-    "layer": null,
+    "layer": 8,
     "hook": "post_block_residual",
     "token_position": "last_subject_token",
     "prompt_template": "chat_template",
@@ -54,12 +54,12 @@
     "dataset_hash": null,
     "n_eval": null,
     "primary_metric": "task_success",
-    "primary_metric_label": "Clinical SOAP Generation",
-    "score": 0.0,
+    "primary_metric_label": "Clinical SOAP generation (reported as failed; no number given)",
+    "score": null,
     "ci_95": null,
     "baselines": {},
     "secondary_metrics": {
-      "single_hop_instruct_recall": "partial success (qualitative)",
+      "single_hop_instruct_recall": "29.7% quoted for MedGemma-4B layer 24 into Gemma-3-1B layer 8 (the metric is cut off in the post)",
       "structured_clinical_generation": "failed"
     },
     "repro_command": null,
@@ -68,7 +68,7 @@
   "failure_modes": [
     "Single-token mid-layer rotation does not transfer multi-sentence structured clinical synthesis (SOAP notes).",
     "Illustrates the hard boundary between single-hop factual recall patching and full generation/reasoning transfer.",
-    "Qualitative report without published checkpoint SHAs or numeric benchmark denominator."
+    "The SOAP result is stated without numbers. The thread links a GitHub repository with the code."
   ],
   "notes": "Indexed explicitly in the Failures & Limits view to counter overbroad claims that Plato's Key transfers arbitrary domain competence or long-form generation.",
   "attribution": {

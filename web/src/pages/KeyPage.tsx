@@ -1,10 +1,32 @@
 import { useEffect } from 'react';
-import { closedApiSides, httpsUrl, pullCommand } from '../../shared/card';
+import { closedApiSides, harnessOf, httpsUrl, pullCommand, referenceScore, reproduceCommand, usageSnippet } from '../../shared/card';
 import type { KeyRow } from '../../shared/card';
 import { CopyBlock, ExternalLink, Provenance, ScoreChart, Status } from '../components';
-import { formatBytes, formatCount, readable, trackLabels } from '../format';
+import evidence from '../data/evidence.json';
+import { formatBytes, formatCount, readable, regimeLabel, trackLabels } from '../format';
 import { useLoad } from '../hub';
 import type { Hub } from '../hub/types';
+
+const evidenceLabels: Record<string, string> = {
+  'results.jsonl.gz': 'per-fact outcomes',
+  'per_query.jsonl.gz': 'per-query scores',
+  'layer_grid.json': 'layer search',
+  'learning_curve.json': 'calibration sizes',
+  'summary.json': 'run summary',
+};
+
+/** Files behind the card's numbers, published with the site by scripts/sync-registry.mjs. */
+function Evidence({ slug }: { slug: string }) {
+  const files = (evidence as Record<string, string[]>)[slug];
+  if (!files?.length) return null;
+  return (
+    <div><dt>Evidence</dt><dd>
+      {files.map((file, index) => (
+        <span key={file}>{index > 0 && ' · '}<a href={`/evidence/${slug}/${file}`} download>{evidenceLabels[file] ?? file}</a></span>
+      ))}
+    </dd></div>
+  );
+}
 
 function downloadCard(key: KeyRow) {
   const file = new Blob([`${JSON.stringify(key.card, null, 2)}\n`], { type: 'application/json' });
@@ -72,16 +94,17 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
           <a className="mono" href={query('from', item.donor_model)}>{item.donor_model}</a>
           {' → '}
           <a className="mono" href={query('to', item.recipient_model)}>{item.recipient_model}</a>
-          <span className="muted"> · {trackLabels[item.track]} · {readable(card.direction)}{card.regime ? ` · ${readable(card.regime)}` : ''}</span>
+          <span className="muted"> · {trackLabels[item.track]} · {readable(card.direction)}{card.regime ? ` · ${regimeLabel(card.regime)}` : ''}</span>
         </p>
-        {/* Generated from the slug only. Author-supplied text never reaches a copy box. */}
+        {/* Generated from the slug and validated integers only. Author-supplied text never reaches a copy box. */}
         <CopyBlock text={pullCommand(item.owner, item.name)} />
+        <CopyBlock text={usageSnippet(item.owner, item.name, card)} label="Python" />
         {card.summary && <p className="summary">{card.summary}</p>}
       </header>
 
       <section aria-labelledby="score-heading">
-        <h2 id="score-heading">Score vs. baselines</h2>
-        <ScoreChart evaluation={card.evaluation} />
+        <h2 id="score-heading">Score, reference and controls</h2>
+        <ScoreChart evaluation={card.evaluation} reference={referenceScore(card)} />
       </section>
 
       <section aria-labelledby="repro-heading">
@@ -95,6 +118,15 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
             . <a href="/docs#reproduced">What this means</a>
           </p>
         ) : <p className="muted">No independent reproductions yet. <a href="/docs#reproduced">What counts</a></p>}
+        {harnessOf(card) && (
+          <>
+            <CopyBlock text={reproduceCommand(item.owner, item.name)} />
+            <p className="muted">
+              Repeats this card's held-out test on your machine with the pinned model revisions and prints whether your score
+              lands in its interval. Add <span className="mono">--attest</span> to report it.
+            </p>
+          </>
+        )}
       </section>
 
       <aside className="callout" aria-labelledby="failure-heading">
@@ -117,6 +149,7 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
             {!item.hosted && item.artifact_url && <span className="muted"> · indexed by @{item.owner}</span>}
           </dd></div>
           <div><dt>Lookups</dt><dd className="mono" title="Times the CLI resolved this key. A lookup is not a completed download.">{formatCount(item.pulls)}</dd></div>
+          <Evidence slug={`${item.owner}/${item.name}`} />
         </dl>
       </section>
 

@@ -1,4 +1,4 @@
-import type { Evaluation, Track } from '../shared/card';
+import type { Evaluation, NamedScore, Track } from '../shared/card';
 
 export const trackLabels: Record<Track, string> = { llm: 'LLM', embeddings: 'Embeddings', vision: 'Vision' };
 
@@ -11,13 +11,29 @@ const baselineLabels: Record<string, string> = {
   new_native: 'new native',
   unpatched: 'unpatched',
   ridge: 'ridge',
+  least_squares_scale: 'least-squares scale',
+  norm_ratio_scale: 'norm-ratio scale',
+  scaled_procrustes: 'with target mean',
+  scaled_procrustes_no_mu_tgt: 'without target mean',
+};
+
+const regimeLabels: Record<string, string> = {
+  out_of_domain: 'calibrated on out-of-domain text',
+  in_domain_index_sample: 'calibrated on a sample of the index',
+  in_domain_disjoint: 'calibrated in domain',
 };
 
 export const readable = (value: string) => value.replaceAll('_', ' ');
 export const shortModel = (value: string) => value.split('/').at(-1) || value;
 export const baselineLabel = (name: string) => (Object.hasOwn(baselineLabels, name) ? baselineLabels[name] : readable(name));
-export const isControl = (name: string) => /control|shuffl|random|mean_key|unpatched/i.test(name);
+export const regimeLabel = (regime: string) => (Object.hasOwn(regimeLabels, regime) ? regimeLabels[regime] : readable(regime));
 export const metricLabel = (evaluation: Evaluation) => evaluation.primary_metric_label || readable(evaluation.primary_metric);
+
+/** "88% of self swap": the score as a share of the same operation done without a cross-model map. */
+export function shareOfReference(score: number | null | undefined, reference: NamedScore | null): string | null {
+  if (score == null || !reference || reference.value <= 0) return null;
+  return `${Math.round((score / reference.value) * 100)}% of ${baselineLabel(reference.name)}`;
+}
 
 /** Format a metric value in the card's own scale (fractions of accuracy-like metrics as percentages). */
 export function numericScore(evaluation: Evaluation, value: number): string {
@@ -33,15 +49,6 @@ export function numericScore(evaluation: Evaluation, value: number): string {
 
 export const formatScore = (evaluation: Evaluation, value: number | null | undefined) =>
   (value == null ? '—' : numericScore(evaluation, value));
-
-/** The strongest baseline the card reports: the number the key has to beat. */
-export function bestBaseline(evaluation: Evaluation): { name: string; value: number } | null {
-  let best: { name: string; value: number } | null = null;
-  for (const [name, value] of Object.entries(evaluation.baselines)) {
-    if (typeof value === 'number' && (!best || value > best.value)) best = { name, value };
-  }
-  return best;
-}
 
 export function formatBytes(bytes: number | null): string {
   if (bytes == null) return 'unknown';

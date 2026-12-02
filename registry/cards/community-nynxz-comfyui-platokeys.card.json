@@ -1,16 +1,16 @@
 {
   "schema_version": "0.1.0",
-  "id": "community-nynxz-comfyui-minimax-h3-qwen35",
+  "id": "community-nynxz-comfyui-platokeys",
   "track": "vision",
   "status": "author_reported",
-  "title": "ComfyUI-PlatoKeys: Qwen3.5 / Gemma 4 → MiniMax-H3 & Krea-2 Encoders",
-  "summary": "Popular ComfyUI node pack and safetensors key collection swapping heavy native diffusion text encoders (e.g. MiniMax-H3 32B) for smaller Qwen 3.5 (0.8B–9B) or Gemma 4 encoders to cut VRAM usage locally.",
+  "title": "ComfyUI-PlatoKeys: Qwen3.5 / Gemma 4 encoders → MOSS-Image, Krea 2 and Z-Image",
+  "summary": "ComfyUI node pack and safetensors key collection that swaps a diffusion model's text encoder for another: Qwen3.5-2B or Gemma 4 E2B/E4B in place of MOSS-Image's Qwen3.5-9B, Qwen3.5 or Gemma 4 for Krea 2's 12-layer Qwen3-VL-4B stack, and Gemma 4 for Z-Image's Qwen3-4B. Also ships cross-modal keys (audio to image, image to audio).",
   "direction": "encoder_swap",
   "regime": "out_of_domain",
   "donor": {
-    "model_id": "Qwen/Qwen3.5-4B / Gemma-4 (Swapped Text Encoder)",
+    "model_id": "Gemma 4 E4B (also Gemma 4 E2B, Qwen3.5-2B, Qwen3.5-9B)",
     "revision": null,
-    "family": "qwen3.5",
+    "family": "gemma-4",
     "variant": "diffusion_encoder",
     "dim": 2560,
     "dtype": "bfloat16",
@@ -23,13 +23,13 @@
     "license": "apache-2.0"
   },
   "recipient": {
-    "model_id": "MiniMax-H3 / Krea-2 Native Text Encoder Space",
+    "model_id": "MOSS-Image text encoder (Qwen3.5-9B); also Krea 2 and Z-Image",
     "revision": null,
     "family": "diffusion",
     "variant": "diffusion_encoder",
     "dim": 4096,
     "dtype": "bfloat16",
-    "layer": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+    "layer": null,
     "hook": "multi_layer_stack",
     "token_position": "sequence_aligned",
     "prompt_template": "diffusion_prompt",
@@ -54,21 +54,22 @@
     "dataset_hash": null,
     "n_eval": null,
     "primary_metric": "cosine_similarity",
-    "primary_metric_label": "Reported Encoder Cosine (Unverified Downstream)",
-    "score": 0.96,
+    "primary_metric_label": "Reported token cosine, one value per key (no single score)",
+    "score": null,
     "ci_95": null,
     "baselines": {},
     "secondary_metrics": {
+      "token_cosine_range": "0.86 to 0.94 across the MOSS-Image, Krea 2 and Z-Image keys read from the model card on 2026-12-01",
       "downstream_image_eval": "UNMEASURED (cosine/R^2 only)",
-      "actual_method": "Multi-layer ridge / trained projector + optional LoRA (not pure Procrustes)"
+      "actual_method": "Closed-form ridge (single layer, 4-layer concatenation, 12-layer stack); basis_attention for cross-modal keys; Procrustes variants kept as ablations"
     },
     "repro_command": null,
     "evaluator_commit": null
   },
   "failure_modes": [
-    "Not pure orthogonal Procrustes: uses multi-layer ridge regression (targeting up to 12 encoder layers with cross-tokenizer span alignment), and some community packs add trained projectors or LoRAs.",
+    "Not orthogonal Procrustes: the recommended keys are closed-form ridge maps (single layer, 4-layer concatenation, or a 12-layer stack for Krea 2); Procrustes variants are archived as ablations.",
     "Scored only by encoder cosine similarity / R^2—which Hazy Research showed does not guarantee functional downstream fidelity.",
-    "No standardized prompt-adherence or aesthetic benchmark (e.g. GenEval / CLIPScore / human preference) published yet."
+    "The model card reports token cosine, centred cosine and R^2 (Ret@1 for one audio key) and no prompt-adherence or image-quality benchmark, as of 2026-12-01."
   ],
   "notes": "Direct link to upstream ComfyUI node pack and Hugging Face safetensors artifacts. Listed as Author-Reported until a pinned sampler-level visual benchmark is run.",
   "attribution": {

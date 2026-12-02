@@ -8,6 +8,11 @@ web/dist/
 artifacts/*.npy
 artifacts/cache/
 artifacts/runs/
+reproductions/
+# Weights of registry keys are published through the hub, not git. One small key is
+# committed so that the quickstart verifies and reproduces on a fresh clone.
+registry/cards/*.safetensors
+!registry/cards/bge-base-to-minilm-query-scifact-index.safetensors
 *.egg-info/
 dist/
 build/

@@ -25,7 +25,7 @@ export function Docs() {
           <li><strong>Endpoints.</strong> Donor and recipient model, revision, layer, hook, token position, prompt template and dimension.</li>
           <li><strong>Transform.</strong> Method, the exact <span className="mono">apply_order</span> (centering, matrix, scale, target mean, normalization), tensor names, and the SHA-256 of the weights.</li>
           <li><strong>Fixture.</strong> A seed and the expected output for a deterministic input. <span className="mono">platoskey pull</span> recomputes it, so a transposed matrix or a missing mean fails on your machine, not in your results.</li>
-          <li><strong>Evaluation.</strong> Dataset, sample count, primary metric with a 95% interval, and every baseline and control the author ran.</li>
+          <li><strong>Evaluation.</strong> Dataset, sample count, primary metric with a 95% interval, and every baseline and control the author ran. A key page shows the score as a share of its <em>reference</em> (the recipient patched with its own state, or the searched index's own model: the same operation without a cross-model map) next to the highest <em>control</em> (shuffled pairs, a random rotation, the mean: what is left without the right map).</li>
           <li><strong>Failure modes.</strong> Where the author saw the key break.</li>
         </ul>
         <p>The hub requires safetensors weights, a <span className="mono">W</span> tensor and a fixture. Cards without them can be requested, not published.</p>
@@ -35,9 +35,16 @@ export function Docs() {
         <h2>What "Reproduced by N" means</h2>
         <p>
           N is the number of <strong>reported independent reproductions</strong>: signed claims, not server-executed proofs.
-          Each comes from a person other than the key's owner who ran <span className="mono">platoskey attest</span> and reported
-          that they pulled the same file (same SHA-256), re-ran the card's evaluation on their own machine, and got a score inside
-          the card's 95% interval (or within 0.02, or 5%, of the reported score when the card has no interval).
+          Each comes from a person other than the key's owner who pulled the same file (same SHA-256), re-ran the card's
+          evaluation on their own machine, and got a score inside the card's 95% interval (or within 0.02, or 5%, of the
+          reported score when the card has no interval).
+        </p>
+        <p>
+          For a key evaluated with the platoskey harness, <span className="mono">platoskey reproduce owner/name --attest</span> does
+          all of that: it pulls and verifies the key, checks that the dataset it rebuilds has the card's hash, loads both models at
+          the card's pinned commits, repeats the held-out test without fitting anything, and reports the score it measured together
+          with the SHA-256 of its per-example log. For any other key, <span className="mono">platoskey attest</span> reports a score
+          you measured yourself.
         </p>
         <ul>
           <li>The hub runs no model code, so it cannot check a reported number itself. It records who reported it. Weigh who that is.</li>

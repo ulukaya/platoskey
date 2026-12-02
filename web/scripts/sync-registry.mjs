@@ -158,16 +158,41 @@ for (const card of index.cards.filter((entry) => !isPullable(entry))) {
 }
 
 const data = new URL('src/data/', web);
-const destination = new URL('registry.json', data);
-const temporary = new URL(`registry.json.${process.pid}.tmp`, data);
 const publicSpec = new URL('public/spec/', web);
 await mkdir(data, { recursive: true });
 await mkdir(publicSpec, { recursive: true });
 await copyFile(new URL('spec/key-card-v0.schema.json', repo), new URL('key-card-v0.schema.json', publicSpec));
-try {
-  await writeFile(temporary, `${JSON.stringify({ generated_at: index.generated_at, owner, keys, requests }, null, 1)}\n`);
-  await rename(temporary, destination);
-} finally {
-  await rm(temporary, { force: true });
+
+// Evidence behind each key's numbers (registry/evidence/<card id>/, written by
+// scripts/publish_registry.py) is served as static files at /evidence/<owner>/<name>/.
+const publicEvidence = new URL('public/evidence/', web);
+await rm(publicEvidence, { recursive: true, force: true });
+const evidence = {};
+for (const key of keys) {
+  const source = new URL(`registry/evidence/${key.card.id}/`, repo);
+  let files = [];
+  try {
+    files = (await readdir(source)).filter((file) => /^[a-z_]+\.(?:json|jsonl\.gz)$/.test(file)).sort();
+  } catch {
+    // No published evidence for this card.
+  }
+  if (!files.length) continue;
+  const target = new URL(`${key.owner}/${key.name}/`, publicEvidence);
+  await mkdir(target, { recursive: true });
+  for (const file of files) await copyFile(new URL(file, source), new URL(file, target));
+  evidence[`${key.owner}/${key.name}`] = files;
 }
-console.log(`Registry snapshot ${index.generated_at}: ${keys.length} keys, ${requests.length} requests (from ${index.cards.length} cards)`);
+
+async function writeJson(name, value) {
+  const destination = new URL(name, data);
+  const temporary = new URL(`${name}.${process.pid}.tmp`, data);
+  try {
+    await writeFile(temporary, `${JSON.stringify(value, null, 1)}\n`);
+    await rename(temporary, destination);
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
+await writeJson('registry.json', { generated_at: index.generated_at, owner, keys, requests });
+await writeJson('evidence.json', evidence);
+console.log(`Registry snapshot ${index.generated_at}: ${keys.length} keys (${Object.keys(evidence).length} with evidence), ${requests.length} requests (from ${index.cards.length} cards)`);

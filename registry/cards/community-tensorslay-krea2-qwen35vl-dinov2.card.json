@@ -3,8 +3,8 @@
   "id": "community-tensorslay-krea2-qwen35vl-dinov2",
   "track": "vision",
   "status": "author_reported",
-  "title": "TensorSlay: Krea-2 → Qwen3.5-VL & DINOv2 Representation Alignment",
-  "summary": "Community vision experiment mapping Krea-2 representations into Qwen3.5's vision tower with a single rotation, reporting 39/40 matching agreement against DINOv2.",
+  "title": "TensorSlay: Krea 2 → DINOv2 and Qwen3.5 vision, one rotation",
+  "summary": "Two posts. First, Krea 2 (12B) layer 10 mapped with one orthogonal rotation and a scale into the Qwen3.5 vision encoder at layer 6, on 200 images. Then Krea 2's representation of a picture, rotated once, matched DINOv2's representation of the same picture in 39 of 40 cases.",
   "direction": "vision_to_vision",
   "regime": "out_of_domain",
   "donor": {
@@ -23,7 +23,7 @@
     "license": "unknown"
   },
   "recipient": {
-    "model_id": "Qwen3.5-VL / DINOv2",
+    "model_id": "DINOv2 (the 39/40 result); Qwen3.5 vision encoder in the earlier post",
     "revision": null,
     "family": "qwen3.5-vl",
     "variant": "vision",
@@ -65,7 +65,7 @@
     "evaluator_commit": null
   },
   "failure_modes": [
-    "Small evaluation sample (n=40); no published code, calibration split hash, or downstream VQA/sampler evaluation yet.",
+    "Small evaluation sample (n=40); the posts link no code, calibration split or downstream VQA/sampler evaluation.",
     "Pooled embedding agreement does not establish patch-grid spatial fidelity inside downstream diffusion samplers or VLMs."
   ],
   "notes": "Credited upstream X experiment; awaits pinned code and larger downstream evaluation for verified status.",

@@ -1,0 +1,54 @@
+{
+  "direction": "query_to_old_index",
+  "dataset": "mteb/scifact",
+  "calibration": "mteb/scifact:corpus-sample",
+  "regime": "in_domain_index_sample",
+  "old_native": 0.6450816521455776,
+  "new_native": 0.740391287918679,
+  "points": [
+    {
+      "n": 100,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.5881385558885559,
+        "scaled_procrustes_no_mu_tgt": 0.6539051226551227
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.20508167175230427,
+        "scaled_procrustes_no_mu_tgt": 0.1999358147012622
+      }
+    },
+    {
+      "n": 250,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.9391666666666666,
+        "scaled_procrustes_no_mu_tgt": 0.9133333333333333
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.3831285517338467,
+        "scaled_procrustes_no_mu_tgt": 0.3908222787816963
+      }
+    },
+    {
+      "n": 500,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.9633333333333333,
+        "scaled_procrustes_no_mu_tgt": 0.9783333333333333
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.48635377795311513,
+        "scaled_procrustes_no_mu_tgt": 0.5009471647149718
+      }
+    },
+    {
+      "n": 900,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.9825,
+        "scaled_procrustes_no_mu_tgt": 0.9833333333333333
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.5610007755420215,
+        "scaled_procrustes_no_mu_tgt": 0.5757551203242955
+      }
+    }
+  ]
+}

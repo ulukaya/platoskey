@@ -1,0 +1,54 @@
+{
+  "direction": "query_to_old_index",
+  "dataset": "mteb/nfcorpus",
+  "calibration": "mteb/nfcorpus:corpus-sample",
+  "regime": "in_domain_index_sample",
+  "old_native": 0.37223230447158534,
+  "new_native": 0.37368597352749816,
+  "points": [
+    {
+      "n": 100,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.5840189446696101,
+        "scaled_procrustes_no_mu_tgt": 0.6707299089799089
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.15009901448449664,
+        "scaled_procrustes_no_mu_tgt": 0.14619651093994185
+      }
+    },
+    {
+      "n": 250,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.9216666666666667,
+        "scaled_procrustes_no_mu_tgt": 0.935
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.22112713954729796,
+        "scaled_procrustes_no_mu_tgt": 0.19572343789911906
+      }
+    },
+    {
+      "n": 500,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.9683333333333333,
+        "scaled_procrustes_no_mu_tgt": 0.97
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.2832592369115583,
+        "scaled_procrustes_no_mu_tgt": 0.23773182228526152
+      }
+    },
+    {
+      "n": 900,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.99,
+        "scaled_procrustes_no_mu_tgt": 0.99
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.3185683044731977,
+        "scaled_procrustes_no_mu_tgt": 0.27797501173923517
+      }
+    }
+  ]
+}

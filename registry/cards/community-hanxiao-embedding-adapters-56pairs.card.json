@@ -4,11 +4,26 @@
   "track": "embeddings",
   "status": "author_reported",
   "title": "Han Xiao Benchmark: 8 Embedding Models (56 Pairs + R^2048 Hub)",
-  "summary": "Comprehensive 8-model, 56-directed-pair Procrustes embedding compatibility study including calibration sweeps, 336 chaining triples, and a shared R^2048 hub. Best pairs reach ~95% NDCG@10 retention; 56-pair mean retention is 0.77–0.84 of native.",
-  "direction": "doc_to_new_index",
+  "summary": "8 embedding models, 56 directed pairs, 13 NanoBEIR tasks, calibrated on 5,000 AG News texts: query-side mapping into an untouched index, calibration sweeps from 50 to 5,000 texts, 336 chaining triples and a shared R^2048 hub. Mean nDCG@10 over the 56 pairs is 0.77 of native for orthogonal Procrustes, 0.82 for source-centred Procrustes (no target mean) and 0.84 for a validation-selected affine map.",
+  "direction": "query_to_old_index",
   "regime": "out_of_domain",
   "donor": {
-    "model_id": "jinaai/jina-embeddings-v5-text-small (8-model suite)",
+    "model_id": "jina-embeddings-v5-text-nano (the README's example pair; 8-model suite)",
+    "revision": null,
+    "family": "jina",
+    "variant": "embedding",
+    "dim": 768,
+    "dtype": "float32",
+    "layer": null,
+    "hook": "pooled_output",
+    "token_position": "mean_pool",
+    "prompt_template": "task_adapter",
+    "prefix": null,
+    "normalize_input": true,
+    "license": "apache-2.0"
+  },
+  "recipient": {
+    "model_id": "jina-embeddings-v3 (the README's example pair; 8-model suite)",
     "revision": null,
     "family": "jina",
     "variant": "embedding",
@@ -20,22 +35,7 @@
     "prompt_template": "task_adapter",
     "prefix": null,
     "normalize_input": true,
-    "license": "apache-2.0"
-  },
-  "recipient": {
-    "model_id": "intfloat/e5-large-v2 (8-model suite)",
-    "revision": null,
-    "family": "e5",
-    "variant": "embedding",
-    "dim": 1024,
-    "dtype": "float32",
-    "layer": null,
-    "hook": "pooled_output",
-    "token_position": "mean_pool",
-    "prompt_template": "passage: {text}",
-    "prefix": "passage: ",
-    "normalize_input": true,
-    "license": "mit"
+    "license": "varies-by-model"
   },
   "transform": {
     "method": "orthogonal_procrustes",
@@ -65,12 +65,15 @@
     "dataset_hash": null,
     "n_eval": null,
     "primary_metric": "ndcg_retention_mean",
-    "primary_metric_label": "56-Pair Mean Retention (of Native)",
-    "score": 0.81,
+    "primary_metric_label": "56-pair mean nDCG@10 as a share of the target model's native score, orthogonal Procrustes",
+    "score": 0.771,
     "ci_95": null,
     "baselines": {
-      "native_reindex": 1.0,
-      "best_pair_jina_to_e5": 0.95
+      "source_centred_procrustes": 0.822,
+      "affine_val_selected": 0.842,
+      "ridge_val_selected": 0.774,
+      "identity_pad_or_truncate": 0.091,
+      "shuffled_pairs_control": 0.005
     },
     "secondary_metrics": {
       "mean_retention_range": "0.77–0.84 across variants",
@@ -82,7 +85,7 @@
     "evaluator_commit": null
   },
   "failure_modes": [
-    "The viral 95% NDCG@10 headline is a best pair (jina-v5-small -> e5-large), not typical; 56-pair mean retention is 0.77–0.84.",
+    "Mean retention over the 56 directed pairs is 0.77 to 0.84 of native nDCG@10 depending on the map, so a best-pair figure is not typical.",
     "Mixing adapted and native vectors inside the same index collapses retrieval (-0.247 nDCG at 25% migrated).",
     "Adding the target mean vector (mu_tgt) hurts anisotropic targets by ~0.08 nDCG (unlike LLM activation patching, which requires it).",
     "Uncentered anisotropic sources drop to 0.14–0.50 retention; under 1,000 calibration texts degrades fit."
