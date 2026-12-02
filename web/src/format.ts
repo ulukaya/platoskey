@@ -13,6 +13,8 @@ const baselineLabels: Record<string, string> = {
   ridge: 'ridge',
   least_squares_scale: 'least-squares scale',
   norm_ratio_scale: 'norm-ratio scale',
+  fit_all_facts: 'fit on all facts',
+  fit_known_facts: 'fit on known facts',
   scaled_procrustes: 'with target mean',
   scaled_procrustes_no_mu_tgt: 'without target mean',
 };

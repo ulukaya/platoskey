@@ -103,10 +103,10 @@ A transposed `W`, a missing mean, a wrong scale or a swapped normalisation order
 
 A card records a protocol in `evaluation.secondary_metrics` when a harness can repeat its held-out test from the card alone. `platoskey reproduce` requires `protocol.harness` and refuses any other card.
 
-| Key | `platoskey.llm_factual/2` | `platoskey.embeddings_beir/2` |
+| Key | `platoskey.llm_factual/3` | `platoskey.embeddings_beir/3` |
 |---|---|---|
 | `protocol.harness` | harness id | harness id |
-| `protocol.seed` | split, pairing and bootstrap seed | sampling and bootstrap seed |
+| `protocol.seed` | split (seed 0 is the default split), pairing and bootstrap seed | calibration sampling and bootstrap seed |
 | `protocol.max_facts` | facts kept after the leak filter, `0` for all | |
 | `protocol.layer_min_frac`, `protocol.layer_max_frac` | searched depth range; the outlier filter covers it | |
 | `protocol.outlier_ratio`, `protocol.outlier_k_mad` | massive-activation filter | |

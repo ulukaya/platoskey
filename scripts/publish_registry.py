@@ -6,7 +6,9 @@ For every ``<runs>/<slug>/<slug>.card.json`` (directories starting with ``_`` ar
 * the card is verified (schema, SHA-256, numerical fixture) and refused if it mentions a local path;
 * card and weights go to ``registry/cards/``. Weights are git-ignored except the quickstart example;
 * the per-example log (gzipped), layer grid, calibration curve and run summary go to
-  ``registry/evidence/<slug>/``. ``scripts/analyze_runs.py`` reads only that directory.
+  ``registry/evidence/<slug>/``. ``scripts/analyze_runs.py`` reads only that directory;
+* a run named ``<slug>--s<seed>`` is another seed of ``<slug>``: only its summary and log are
+  kept, under ``registry/evidence/<slug>/replicates/seed<seed>/``.
 
 Then the index is rebuilt with every local weights file required and checked.
 
@@ -38,6 +40,7 @@ EVIDENCE = (
     ("summary.json", "summary.json"),
     ("{slug}.summary.json", "summary.json"),
 )
+REPLICATE_SKIP = {"layer_grid.json", "learning_curve.json"}
 
 
 def write_atomic(path: Path, data: bytes) -> None:
@@ -74,13 +77,21 @@ def publish(runs: Path, registry: Path) -> list[str]:
         if load_card(card_path)["id"] != slug:
             raise SystemExit(f"{card_path}: card id does not match its directory name")
 
-        write_atomic(registry / "cards" / f"{slug}.card.json", text.encode())
-        shutil.copyfile(run / f"{slug}.safetensors", registry / "cards" / f"{slug}.safetensors")
+        # "<card id>--s<seed>" is another seed of a published run: its summary and log become
+        # evidence of that card (replicates/seed<seed>/); its key and card are not published.
+        base, _, seed = slug.partition("--s")
+        evidence = registry / "evidence" / base / "replicates" / f"seed{seed}" if seed else registry / "evidence" / slug
+        if seed and not seed.isdigit():
+            raise SystemExit(f"{run}: replicate directories are named <card id>--s<seed>")
         for source, name in EVIDENCE:
             src = run / source.format(slug=slug)
-            if src.is_file():
+            if src.is_file() and not (seed and name in REPLICATE_SKIP):
                 data = src.read_bytes()
-                write_atomic(registry / "evidence" / slug / name, gzip_bytes(data) if name.endswith(".gz") else data)
+                write_atomic(evidence / name, gzip_bytes(data) if name.endswith(".gz") else data)
+        if seed:
+            continue
+        write_atomic(registry / "cards" / f"{slug}.card.json", text.encode())
+        shutil.copyfile(run / f"{slug}.safetensors", registry / "cards" / f"{slug}.safetensors")
         published.append(slug)
     return published
 

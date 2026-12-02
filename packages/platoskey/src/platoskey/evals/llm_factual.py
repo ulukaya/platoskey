@@ -14,7 +14,8 @@ Pipeline (see :func:`run_llm_eval`):
 4. Massive-activation outlier filter: facts whose activation norm exceeds ``5 x median`` at any
    candidate layer of either model are excluded (optional extra ``median + k*MAD`` rule via
    ``outlier_k_mad``; the would-be 5*MAD count is always logged in ``summary.json``).
-5. Keys are fit on ``train`` (calibration) only. ``(l_donor, l_recip)`` is selected on ``val``
+5. Keys are fit on ``train`` (calibration) only, by default on the training facts both models
+   recall, as in the original method. ``(l_donor, l_recip)`` is selected on ``val``
    only: a coarse grid, then every layer around its best cells. The card records how many cells
    tie with the pick within one standard error and whether the pick sits on the edge of the
    searched range (:func:`select_layers`). ``test`` is touched once, at the selected layers.
@@ -54,7 +55,7 @@ from ..reproduce import ReproduceError
 log = logging.getLogger("platoskey.llm")
 
 # Written to every card as ``protocol.harness``; evaluate_llm_key repeats only this protocol.
-HARNESS = "platoskey.llm_factual/2"
+HARNESS = "platoskey.llm_factual/3"
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 _DATASET_SOURCES = {"platoskey/curated-wikidata-facts-v0": "curated"}
 
@@ -263,7 +264,11 @@ def load_or_build_factset(
     facts: list[Fact] | None = None,
     dataset_id: str | None = None,
 ) -> FactSet:
-    """Load facts, leak-filter, optionally subsample (deterministic), split by subject."""
+    """Load facts, leak-filter, optionally subsample (deterministic), split by subject.
+
+    ``seed`` also picks the split: seed 0 uses the default salt, any other seed its own, so
+    replicate runs are scored on different train, validation and test subjects.
+    """
     if facts is None:
         facts, dataset_id = load_counterfact(source)
     n_raw = len(facts)
@@ -275,7 +280,7 @@ def load_or_build_factset(
         rng = np.random.default_rng(seed)
         idx = np.sort(rng.choice(len(kept), size=max_facts, replace=False))
         kept = [kept[i] for i in idx]
-    splits = subject_disjoint_split(kept, fractions)
+    splits = subject_disjoint_split(kept, fractions, salt="platoskey-v0" if seed == 0 else f"platoskey-v0-seed{seed}")
     return FactSet(
         splits=splits,
         dataset_id=dataset_id or "custom",
@@ -689,6 +694,7 @@ def run_llm_eval(
     max_val_pairs: int = 400,
     method: str = "scaled_procrustes",
     scale_mode: str = "norm_ratio",
+    fit_facts: str = "jointly_known",
     ridge_alpha: float = 1.0,
     device: str = "auto",
     dtype: str = "auto",
@@ -713,9 +719,13 @@ def run_llm_eval(
     ``layer_stride`` sets the coarse validation grid; the ``refine_top`` best coarse cells are then
     searched at every layer within one stride. ``scale_mode`` is the global scale of the published
     key (:func:`platoskey.math_ops.fit_orthogonal_procrustes`); the other mode is reported as a baseline.
+    ``fit_facts`` is the calibration set: ``jointly_known`` (training facts both models recall, as in
+    the original method) or ``all`` training facts; the other one is reported as a baseline too.
     """
     if regime not in REGIME_FORMATS:
         raise ValueError(f"regime must be one of {sorted(REGIME_FORMATS)}")
+    if fit_facts not in ("jointly_known", "all"):
+        raise ValueError("fit_facts must be jointly_known or all")
     if method not in ("scaled_procrustes", "ridge"):
         raise ValueError("method must be scaled_procrustes or ridge")
     if scale_mode not in M.SCALE_MODES:
@@ -735,14 +745,11 @@ def run_llm_eval(
     enc_d = encode_facts(donor, facts, fmt_d)
     enc_r = encode_facts(recip, facts, fmt_r)
 
-    # 1) knowledge on val+test
+    # 1) knowledge on every fact: val and test pairs need it, and so does the fit set
     vt = np.where(split_of != "train")[0]
-    kd_vt, conts_d = known_mask(donor, [facts[i] for i in vt], Encoded([enc_d.ids[i] for i in vt], [enc_d.pos[i] for i in vt]), batch_size)
-    kr_vt, conts_r = known_mask(recip, [facts[i] for i in vt], Encoded([enc_r.ids[i] for i in vt], [enc_r.pos[i] for i in vt]), batch_size)
-    known_d = np.zeros(len(facts), bool)
-    known_r = np.zeros(len(facts), bool)
-    known_d[vt], known_r[vt] = kd_vt, kr_vt
-    log.info("known: donor %d/%d, recipient %d/%d (val+test)", kd_vt.sum(), len(vt), kr_vt.sum(), len(vt))
+    known_d, conts_d = known_mask(donor, facts, enc_d, batch_size)
+    known_r, conts_r = known_mask(recip, facts, enc_r, batch_size)
+    log.info("known: donor %d/%d, recipient %d/%d (val+test)", known_d[vt].sum(), len(vt), known_r[vt].sum(), len(vt))
 
     # 2) activations at candidate layers
     layers_d = candidate_layers(donor.n_layers, layer_min_frac, layer_max_frac)
@@ -756,12 +763,17 @@ def run_llm_eval(
     log.info("massive-activation outliers excluded: %s", n_out)
     ok = ~outlier
 
-    tr = np.where((split_of == "train") & ok)[0]
     va = np.where((split_of == "val") & ok)[0]
     te = np.where((split_of == "test") & ok)[0]
 
     def joint(idx):
         return [int(i) for i in idx if known_d[i] and known_r[i]]
+
+    fit_sets = {"all": np.where((split_of == "train") & ok)[0]}
+    fit_sets["jointly_known"] = np.array(joint(fit_sets["all"]), dtype=int)
+    tr = fit_sets[fit_facts]
+    if len(tr) < 2:
+        raise RuntimeError(f"only {len(tr)} training facts to fit on; raise --max-facts or use --fit-facts all")
 
     val_pairs = make_pairs(joint(va), [i for i in va if known_r[i]], facts, seed)
     if len(val_pairs) > max_val_pairs:
@@ -799,6 +811,13 @@ def run_llm_eval(
     pick = select_layers(grid, layers_d, layers_r, donor.n_layers, recip.n_layers)
     ld, lr, val_acc = pick["l_donor"], pick["l_recip"], pick["val_transfer_accuracy"]
     atomic_write_json(out / "layer_grid.json", grid)
+    # Self-swap at every recipient layer, on validation: how much the reference depends on where it is patched.
+    self_by_layer = []
+    for layer in layers_r:
+        hits, _ = _score_pairs(recip, facts, enc_r, val_pairs, layer, acts_r[layer][a_val], batch_size)
+        self_by_layer.append({"l_recip": layer, "val_self_swap": float(hits.mean()), "n": len(val_pairs)})
+    self_at = {row["l_recip"]: row["val_self_swap"] for row in self_by_layer}
+    self_best = max(self_by_layer, key=lambda row: row["val_self_swap"])
 
     # 5) held-out test at selected layers
     Xtr, Ytr = acts_d[ld][tr], acts_r[lr][tr]
@@ -819,6 +838,11 @@ def run_llm_eval(
     if method == "scaled_procrustes":
         other = next(m for m in M.SCALE_MODES if m != scale_mode)
         conditions[f"{other}_scale"] = _fit(method, Xtr, Ytr, ridge_alpha, other).apply(Xa)
+    other_fit = "all" if fit_facts == "jointly_known" else "jointly_known"
+    if len(fit_sets[other_fit]) >= 2:
+        rows_fit = fit_sets[other_fit]
+        conditions["fit_all_facts" if other_fit == "all" else "fit_known_facts"] = _fit(
+            method, acts_d[ld][rows_fit], acts_r[lr][rows_fit], ridge_alpha, scale_mode).apply(Xa)
     results: dict[str, np.ndarray] = {}
     rows: list[dict] = []
     clusters = np.array([_norm(facts[a].target) for a in a_idx])
@@ -836,11 +860,11 @@ def run_llm_eval(
             miss[name], conts = _score_pairs(recip, facts, enc_r, miss_pairs, lr, vecs, batch_size)
             rows += _rows("test", f"miss_recovery_{name}", miss_pairs, facts, miss[name], conts, ld, lr)
     # knowledge rows (auditable)
-    for j, i in enumerate(vt):
+    for i in vt:
         rows.append({"split": str(split_of[i]), "condition": "knowledge", "fact_id": facts[i].fact_id,
                      "subject": facts[i].subject, "target": facts[i].target, "donor_known": bool(known_d[i]),
-                     "recipient_known": bool(known_r[i]), "donor_continuation": conts_d[j],
-                     "recipient_continuation": conts_r[j], "outlier": bool(outlier[i])})
+                     "recipient_known": bool(known_r[i]), "donor_continuation": conts_d[i],
+                     "recipient_continuation": conts_r[i], "outlier": bool(outlier[i])})
 
     ci = {k: M.clustered_bootstrap_ci(v.astype(float), clusters, n_boot=n_boot, seed=seed) for k, v in results.items()}
     acc = {k: float(v.mean()) for k, v in results.items()}
@@ -873,7 +897,9 @@ def run_llm_eval(
                            prompt_template=fmt_r, dtype=str(recip.dtype).replace("torch.", ""), revision=recip.revision),
         key=key,
         calibration={"dataset_id": fs.dataset_id, "dataset_hash": fs.dataset_hash, "n_samples": int(len(tr)),
-                     "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+                     "split_strategy": ("subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on "
+                                        + ("train facts both models recall" if fit_facts == "jointly_known" else "all train facts")
+                                        + "; layers selected on val"),
                      "leak_filtered": True, "outlier_filtered": True},
         evaluation={
             "dataset_id": fs.dataset_id,
@@ -892,6 +918,9 @@ def run_llm_eval(
                 "l_donor": ld, "l_recip": lr, "n_layer_grid": len(grid),
                 "layers_within_1se": pick["layers_within_1se"], "selected_layer_on_grid_edge": pick["on_grid_edge"],
                 "scale_mode": scale_mode if method == "scaled_procrustes" else None,
+                "fit_facts": fit_facts, "n_train_all": int(len(fit_sets["all"])),
+                "val_self_swap_at_selected": self_at[lr], "val_self_swap_best": self_best["val_self_swap"],
+                "val_self_swap_best_layer": self_best["l_recip"],
                 "n_leak_dropped": fs.n_leak_dropped, "n_outliers_dropped": int(outlier.sum()),
                 "self_swap_ci_low": ci["self_swap"][0], "self_swap_ci_high": ci["self_swap"][1],
                 "n_target_clusters": int(len(set(clusters))),
@@ -912,12 +941,15 @@ def run_llm_eval(
     summary = {
         "card_id": card_id, "regime": regime, "l_donor": ld, "l_recip": lr, "val_transfer_accuracy": val_acc,
         "layer_selection": {**pick, "searched": {"donor": layers_d, "recipient": layers_r}, "n_cells": len(grid)},
-        "scale_mode": scale_mode, "revisions": {"donor": donor.revision, "recipient": recip.revision},
+        "scale_mode": scale_mode, "fit_facts": fit_facts, "seed": seed,
+        "revisions": {"donor": donor.revision, "recipient": recip.revision},
+        "self_swap_by_layer": self_by_layer,
         "accuracy": acc, "ci_95": ci,
         "miss_recovery": {"k": miss_k, "n": miss_n, "rate": miss_rate.get("transfer"),
                           "controls": {k: v for k, v in miss_rate.items() if k != "transfer"}},
-        "n": {"train_calib": int(len(tr)), "val_pairs": len(val_pairs), "test_pairs": len(test_pairs)},
-        "known": {"donor": int(kd_vt.sum()), "recipient": int(kr_vt.sum()), "of": int(len(vt))},
+        "n": {"train_calib": int(len(tr)), "train_all": int(len(fit_sets["all"])), "val_pairs": len(val_pairs),
+              "test_pairs": len(test_pairs)},
+        "known": {"donor": int(known_d[vt].sum()), "recipient": int(known_r[vt].sum()), "of": int(len(vt))},
         "outliers": {"per_split": n_out, "stats": outlier_stats},
         "leak": {"dropped": fs.n_leak_dropped, "reasons": fs.leak_reasons, "examples": fs.leak_examples},
         "dataset": {"id": fs.dataset_id, "hash": fs.dataset_hash, "n_raw": fs.n_raw,

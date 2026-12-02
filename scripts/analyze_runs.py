@@ -86,13 +86,22 @@ def load(registry: Path) -> list[dict]:
         for name in ("layer_grid", "learning_curve"):
             if (evidence / f"{name}.json").is_file():
                 run[name] = json.loads((evidence / f"{name}.json").read_text(encoding="utf-8"))
-        log = evidence / "results.jsonl.gz"
-        if log.is_file():
-            with gzip.open(log, "rt", encoding="utf-8") as f:
-                rows = [json.loads(line) for line in f]
-            run["transfer"] = {r["fact_a_id"]: r["correct"] for r in rows if r.get("condition") == "transfer"}
+        if (evidence / "results.jsonl.gz").is_file():
+            run["transfer"] = transfer_outcomes(evidence / "results.jsonl.gz")
+        run["seeds"] = {int(run["summary"].get("seed", 0)): {"summary": run["summary"], "transfer": run.get("transfer")}}
+        for rep in sorted((evidence / "replicates").glob("seed*/summary.json")):
+            other = {"summary": json.loads(rep.read_text(encoding="utf-8")), "transfer": None}
+            if (rep.parent / "results.jsonl.gz").is_file():
+                other["transfer"] = transfer_outcomes(rep.parent / "results.jsonl.gz")
+            run["seeds"][int(rep.parent.name[len("seed"):])] = other
         runs.append(run)
     return runs
+
+
+def transfer_outcomes(log: Path) -> dict[str, bool]:
+    with gzip.open(log, "rt", encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f]
+    return {r["fact_a_id"]: r["correct"] for r in rows if r.get("condition") == "transfer"}
 
 
 def within_1se(run: dict) -> list[dict]:
@@ -134,6 +143,29 @@ def llm_sections(llm: list[dict]) -> list[str]:
                          f"{pct(r['ev']['baselines'][alt])} ({alt[:-len('_scale')].replace('_', ' ')})"])
     out += table(["Card", "Published key", "Other scale"], rows)
 
+    out += ["### Calibration facts", "",
+            "Published keys are fit on the training facts both models recall, as in the original method. The same "
+            "layers fit on every training fact are scored on the same test pairs.", ""]
+    rows = []
+    for r in llm:
+        alt = next((k for k in r["ev"]["baselines"] if k.startswith("fit_")), None)
+        if alt:
+            n_all, n_fit = r["sm"]["n_train_all"], r["card"]["calibration"]["n_samples"]
+            known = r["sm"]["fit_facts"] == "jointly_known"
+            rows.append([f"`{r['id']}`", f"{pct(r['ev']['score'])} ({n_fit} facts, {'both recall' if known else 'all'})",
+                         f"{pct(r['ev']['baselines'][alt])} ({n_all if known else 'both recall'}"
+                         f"{' facts, all' if known else ''})"])
+    out += table(["Card", "Published key", "Other calibration set"], rows)
+
+    out += ["### Self-swap depends on the layer", "",
+            "Self-swap is measured at the recipient layer the key was selected for. On validation pairs it is also "
+            "scored at every searched recipient layer. Where the selected layer is not the one where self-swap works "
+            "best, transfer can exceed its own reference.", ""]
+    out += table(["Card", "Recipient layer", "Validation transfer there", "Validation self-swap there",
+                  "Best validation self-swap", "At layer"],
+                 [[f"`{r['id']}`", str(r["card"]["recipient"]["layer"]), pct(r["summary"]["layer_selection"]["val_transfer_accuracy"]),
+                   pct(r["sm"]["val_self_swap_at_selected"]), pct(r["sm"]["val_self_swap_best"]),
+                   str(r["sm"]["val_self_swap_best_layer"])] for r in llm])
     out += ["### Facts the recipient misses", "",
             "Test facts the donor answers and the recipient does not, patched with the mapped donor state. This counts "
             "every miss. It is not the dark-memory rate of the original work, which first keeps only misses the recipient "
@@ -199,6 +231,33 @@ def llm_sections(llm: list[dict]) -> list[str]:
                          pct(sum(b["transfer"][f] for f in common) / len(common)), str(only_a), str(only_b), f"{p:.3f}"])
     out += table(["Pair", "Run A", "Run B", "Common facts", "Transfer A", "Transfer B", "A only", "B only", "McNemar p"], rows)
 
+    seeds = sorted({s for r in llm for s in r["seeds"]})
+    if len(seeds) > 1:
+        out += ["### Across seeds", "",
+                "Each seed draws its own train, validation and test subjects, searches the layers again and fits a new "
+                "key. The published card is seed 0.", ""]
+        rows = []
+        for r in llm:
+            per = [r["seeds"][s]["summary"] for s in sorted(r["seeds"])]
+            rows.append([f"`{r['id']}`", str(len(per)), ", ".join(pct(s["accuracy"]["transfer"]) for s in per),
+                         ", ".join(pct(s["accuracy"]["self_swap"]) for s in per),
+                         ", ".join(f"{s['l_donor']} → {s['l_recip']}" for s in per)])
+        out += table(["Card", "Seeds", "Transfer", "Self-swap", "Selected layers"], rows)
+        rows, seeded = [], []
+        for (donor, recip), members in groups.items():
+            for a, b in combinations(members, 2):
+                ps = []
+                for s in sorted(set(a["seeds"]) & set(b["seeds"])):
+                    ta, tb = a["seeds"][s]["transfer"], b["seeds"][s]["transfer"]
+                    common = sorted(set(ta or {}) & set(tb or {}))
+                    if common:
+                        ps.append(mcnemar_exact(sum(ta[f] and not tb[f] for f in common), sum(tb[f] and not ta[f] for f in common)))
+                seeded += [p < 0.05 for p in ps]
+                rows.append([f"{donor} → {recip}", f"`{a['id']}` vs `{b['id']}`", ", ".join(f"{p:.3f}" for p in ps)])
+        out += ["The same-facts comparison of section 3, repeated on every seed (exact McNemar p per seed):", ""]
+        out += table(["Pair", "Runs", "p per seed"], rows)
+        out += [f"{sum(seeded)} of {len(seeded)} (comparison, seed) pairs differ at p < 0.05.", ""]
+
     tied = sum(len(within_1se(r)) > 1 for r in llm)
     edge = sum(r["summary"]["layer_selection"]["on_grid_edge"] for r in llm)
     out += ["### Summary", "",
@@ -224,8 +283,8 @@ def embedding_sections(emb: list[dict]) -> list[str]:
            "encoded by the new model. Retention is nDCG@10 relative to the same retrieval done natively by the model "
            "that owns the searched space. Calibration is either out of domain (general news text) or a sample of the "
            "index's own documents, embedded by both models; no query and no relevance label is used in either. Whether "
-           "the published key adds the target mean is decided on the calibration hold-out, and the other choice is "
-           "reported next to it.", ""]
+           "the published key adds the target mean is fixed by direction (without it for queries, with it for "
+           "documents), and the other choice is reported next to it.", ""]
     rows = []
     for r in emb:
         ev, sm, card = r["ev"], r["sm"], r["card"]
@@ -259,19 +318,37 @@ def embedding_sections(emb: list[dict]) -> list[str]:
     out += table(["Mapped → target", "Direction", "Dataset", "Retention, out of domain", "Retention, own index sample"], rows)
 
     out += ["### Calibration size", "",
-            "Test nDCG@10 of both variants when the key is fit on the first n calibration texts, and the variant the "
-            "calibration hold-out prefers at that size (by reciprocal rank; the last row of each card is the published "
-            "key).", ""]
-    rows, agree = [], []
+            "Test nDCG@10 of both variants when the key is fit on the first n calibration texts. The last row of each "
+            "card is the published size.", ""]
+    rows, agree, rule = [], [], []
     for r in emb:
         for point in r["learning_curve"]["points"]:
             ndcg, mrr = point["ndcg_at_10"], point["holdout_mrr"]
-            published = point["n"] == r["card"]["calibration"]["n_samples"]
-            preferred = r["sm"]["selected_variant"] if published else max(VARIANTS, key=lambda v: mrr[v])
-            agree.append(ndcg[preferred] >= max(ndcg.values()))
+            agree.append(ndcg[max(VARIANTS, key=lambda v: mrr[v])] >= max(ndcg.values()))
+            rule.append(ndcg[r["sm"]["selected_variant"]] >= max(ndcg.values()))
             rows.append([f"`{r['id']}`", str(point["n"]), num(ndcg["scaled_procrustes"]), num(ndcg["scaled_procrustes_no_mu_tgt"]),
-                         VARIANTS[preferred], "yes" if agree[-1] else "no"])
-    out += table(["Card", "n", "With target mean", "Without target mean", "Hold-out prefers", "Also better on test"], rows)
+                         VARIANTS[max(VARIANTS, key=lambda v: ndcg[v])]])
+    out += table(["Card", "n", "With target mean", "Without target mean", "Better on test"], rows)
+
+    seeds = sorted({s for r in emb for s in r["seeds"]})
+    own_wins = []
+    if len(seeds) > 1:
+        out += ["### Across seeds", "",
+                "Each seed draws its own calibration sample and hold-out; the test queries are the same. The published "
+                "card is seed 0.", ""]
+        rows = []
+        for r in emb:
+            ref_name = native(r)[0]
+            per = [r["seeds"][s]["summary"]["metrics"] for s in sorted(r["seeds"])]
+            rows.append([f"`{r['id']}`", str(len(per)), ", ".join(num(m[r["sm"]["selected_variant"]]["ndcg_at_10"]) for m in per),
+                         ", ".join(pct(m[r["sm"]["selected_variant"]]["ndcg_at_10"] / m[ref_name]["ndcg_at_10"], 0) for m in per)])
+        out += table(["Card", "Seeds", "nDCG@10", "Retention"], rows)
+        for by_regime in groups.values():
+            if {"out_of_domain", "in_domain_index_sample"} <= set(by_regime):
+                ood, own = by_regime["out_of_domain"], by_regime["in_domain_index_sample"]
+                for s in sorted(set(ood["seeds"]) & set(own["seeds"])):
+                    scores = [r["seeds"][s]["summary"]["metrics"][r["sm"]["selected_variant"]]["ndcg_at_10"] for r in (own, ood)]
+                    own_wins.append(scores[0] > scores[1])
 
     out += ["### Summary", ""]
     if gains:
@@ -279,8 +356,12 @@ def embedding_sections(emb: list[dict]) -> list[str]:
                    f"{pct(max(g[0] for g in gains), 0)}; with a sample of the index's own documents, from "
                    f"{pct(min(g[1] for g in gains), 0)} to {pct(max(g[1] for g in gains), 0)}. The own-index sample retains "
                    f"more in {sum(g[1] > g[0] for g in gains)} of {len(gains)} pairs.")
-    out += [f"- The calibration hold-out prefers the variant that is also better on the test queries in {sum(agree)} of "
-            f"{len(agree)} (card, size) points.", ""]
+    if own_wins:
+        out.append(f"- Across seeds, the own-index sample scores higher than out-of-domain calibration in {sum(own_wins)} of "
+                   f"{len(own_wins)} (pair, seed) cases.")
+    out += [f"- The variant published by the direction rule is the better one on the test queries at {sum(rule)} of "
+            f"{len(rule)} (card, size) points. Picking by reciprocal rank on the calibration hold-out instead would be "
+            f"right at {sum(agree)} of {len(agree)}, which is why it is not used.", ""]
     return out
 
 

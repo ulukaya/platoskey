@@ -18,12 +18,14 @@ Calibration
   labels: the old vectors are already in the index, and only the sample is embedded again.
   Queries and relevance labels are never read.
 
-10% of calibration is held out. It picks the ridge alpha and decides whether the published key
-adds the target mean (``scaled_procrustes``) or not (``scaled_procrustes_no_mu_tgt``), by the
-reciprocal rank of each held-out text's own target among all calibration targets. Eval queries
-never influence any fit or selection; the variant that was not published is reported as a
-baseline. ``learning_curve.json`` records test nDCG@10 for both variants at smaller
-calibration sizes.
+10% of calibration is held out and picks the ridge alpha. Whether the published key adds the
+target mean is fixed by direction, not chosen from data: ``query_to_old_index`` publishes the map
+without it (``scaled_procrustes_no_mu_tgt``, the source-centred Procrustes of Han Xiao's
+embedding-compatibility-adapters) and ``doc_to_new_index`` the map with it
+(``scaled_procrustes``). A label-free hold-out criterion was tried for this choice and did not
+track test retrieval, so it is only recorded. Eval queries never influence any fit; the variant
+that was not published is reported as a baseline. ``learning_curve.json`` records test nDCG@10
+for both variants at smaller calibration sizes.
 
 Metrics follow trec_eval conventions: nDCG@10 with linear gain (``rel / log2(rank + 1)``),
 Recall@100 over qrels with ``score > 0``. Paired per-query bootstrap 95% CIs for the
@@ -54,7 +56,7 @@ from ..reproduce import ReproduceError
 log = logging.getLogger("platoskey.embeddings")
 
 # Written to every card as ``protocol.harness``; evaluate_embeddings_key repeats only this protocol.
-HARNESS = "platoskey.embeddings_beir/2"
+HARNESS = "platoskey.embeddings_beir/3"
 DATASETS = {"scifact": "mteb/scifact", "nfcorpus": "mteb/nfcorpus"}
 CALIB_SOURCES = {
     "ag_news": ("fancyzhx/ag_news", None, "train", "text"),
@@ -312,6 +314,7 @@ def run_embeddings_eval(
     calib_source: str = "ag_news",
     n_calib: int = 10000,
     calib_sweep: Sequence[int] = (),
+    mean_variant: str = "auto",
     ridge_alphas: Sequence[float] = (1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0),
     device: str = "auto",
     batch_size: int = 64,
@@ -337,12 +340,16 @@ def run_embeddings_eval(
 
     ``calib_source`` is ``ag_news`` or ``wikitext`` (out of domain), or ``index_sample`` (documents
     sampled from the index itself). ``calib_sweep`` lists smaller calibration sizes to add to
-    ``learning_curve.json``. ``cache_dir`` shares encoded vectors between runs (default ``out_dir/cache``).
+    ``learning_curve.json``. ``mean_variant`` says whether the published key adds the target mean:
+    ``auto`` (with it for ``doc_to_new_index``, without it for ``query_to_old_index``), ``with`` or
+    ``without``. ``cache_dir`` shares encoded vectors between runs (default ``out_dir/cache``).
     """
     if direction not in DIRECTIONS:
         raise ValueError(f"direction must be one of {DIRECTIONS}")
     if calib_texts is None and calib_source not in (*CALIB_SOURCES, INDEX_SAMPLE):
         raise ValueError(f"calib_source must be one of {(*CALIB_SOURCES, INDEX_SAMPLE)}")
+    if mean_variant not in ("auto", "with", "without"):
+        raise ValueError("mean_variant must be auto, with or without")
     t0 = time.time()
     out = Path(out_dir)
     cache = Path(cache_dir) if cache_dir else out / "cache"
@@ -400,7 +407,9 @@ def run_embeddings_eval(
 
     variants = fit_variants(ti)
     selection = holdout(variants)
-    selected = max(VARIANTS, key=lambda v: (selection[v]["holdout_mrr"], selection[v]["holdout_cosine"]))
+    with_mean = direction == "doc_to_new_index" if mean_variant == "auto" else mean_variant == "with"
+    selected = "scaled_procrustes" if with_mean else "scaled_procrustes_no_mu_tgt"
+    variant_rule = "by_direction" if mean_variant == "auto" else "forced"
     other = next(v for v in VARIANTS if v != selected)
     proc = variants[selected]
 
@@ -457,7 +466,7 @@ def run_embeddings_eval(
     if mean[other]["ndcg_at_10"] > score:
         change = "dropping" if selected == "scaled_procrustes" else "adding"
         fm.append(f"{change} add_mu_tgt improves retrieval on the test queries ({mean[other]['ndcg_at_10']:.3f} vs "
-                  f"{score:.3f}); the calibration hold-out preferred this variant")
+                  f"{score:.3f})")
     if mean["ridge"]["ndcg_at_10"] > score:
         fm.append("ridge outperforms scaled Procrustes on this pair")
 
@@ -481,7 +490,7 @@ def run_embeddings_eval(
         key=proc,
         calibration={"dataset_id": calib_id, "dataset_hash": hashlib.sha256("\n".join(calib_texts).encode()).hexdigest(),
                      "n_samples": int(len(ti)),
-                     "split_strategy": f"{regime}; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+                     "split_strategy": f"{regime}; 90/10 fit/val (val selects ridge alpha)",
                      "leak_filtered": True, "outlier_filtered": False},
         evaluation={
             "dataset_id": data.dataset_id,
@@ -499,7 +508,8 @@ def run_embeddings_eval(
                 "delta_vs_new_native": dv_new["delta"], "delta_vs_new_native_ci_low": dv_new["ci_low"],
                 "delta_vs_new_native_ci_high": dv_new["ci_high"],
                 "ridge_alpha": float(best_alpha), "calib_val_cosine": val_cos[selected],
-                "selected_variant": selected, **{f"holdout_mrr.{v}": selection[v]["holdout_mrr"] for v in VARIANTS},
+                "selected_variant": selected, "variant_rule": variant_rule,
+                **{f"holdout_mrr.{v}": selection[v]["holdout_mrr"] for v in VARIANTS},
                 "calib_role": calib_role,
                 "calib_fraction_of_index": len(calib_texts) / len(data.corpus_ids) if in_domain else None,
                 "n_calib_overlap_removed": int(n_overlap), "n_docs": len(data.corpus_ids),
@@ -519,7 +529,7 @@ def run_embeddings_eval(
     summary = {"card_id": card_id, "direction": direction, "dataset": data.dataset_id, "regime": regime, "metrics": mean,
                "ndcg_ci_95": {k: list(v) for k, v in ci_ndcg.items()}, "deltas": deltas, "ridge_val_cosine": {str(k): v for k, v in ridge_val.items()},
                "ridge_alpha": best_alpha, "val_cosine": val_cos, "n_calib": len(calib_texts), "calib_dataset": calib_id,
-               "variant_selection": {"criterion": "holdout_mrr", **selection, "selected": selected},
+               "variant": {"rule": variant_rule, "selected": selected, "holdout": selection}, "seed": seed,
                "learning_curve": curve, "revisions": {"old": old.revision, "new": new.revision},
                "n_calib_overlap_removed": n_overlap, "prompts": {"old": old.prompts, "new": new.prompts},
                "seconds": round(time.time() - t0, 1)}

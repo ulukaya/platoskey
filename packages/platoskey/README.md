@@ -4,10 +4,12 @@ Python package and CLI for Key Card v0: fit, verify, load, evaluate and re-run c
 
 A key is a `.safetensors` file plus a `.card.json` that says exactly how to apply it and what evidence backs it. The format is specified in `spec/SPEC.md` of the repository.
 
+The package is not on PyPI yet. Install it from a clone of the repository:
+
 ```bash
-pip install platoskey                 # numpy, scipy, safetensors, click
-pip install "platoskey[llm]"          # adds torch and transformers for eval-llm and reproduce
-pip install "platoskey[embeddings]"   # adds sentence-transformers for eval-embeddings and reproduce
+pip install -e packages/platoskey                 # numpy, scipy, safetensors, click
+pip install -e "packages/platoskey[llm]"          # adds torch and transformers for eval-llm and reproduce
+pip install -e "packages/platoskey[embeddings]"   # adds sentence-transformers for eval-embeddings and reproduce
 ```
 
 ## Fit and verify a key from paired vectors

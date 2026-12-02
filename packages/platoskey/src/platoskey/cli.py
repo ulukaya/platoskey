@@ -190,6 +190,8 @@ def transform(key_path, in_path, out_path, orientation, apply_order, no_verify) 
 @click.option("--method", type=click.Choice(["scaled_procrustes", "ridge"]), default="scaled_procrustes")
 @click.option("--scale-mode", type=click.Choice(list(M.SCALE_MODES)), default="norm_ratio", show_default=True,
               help="Global scale of the published key; the other mode is reported as a baseline.")
+@click.option("--fit-facts", type=click.Choice(["jointly_known", "all"]), default="jointly_known", show_default=True,
+              help="Training facts the key is fit on; the other set is reported as a baseline.")
 @click.option("--ridge-alpha", type=float, default=1.0)
 @click.option("--donor-revision", default=None, help="Hugging Face revision of the donor (the loaded commit is recorded either way).")
 @click.option("--recipient-revision", default=None)
@@ -202,7 +204,7 @@ def transform(key_path, in_path, out_path, orientation, apply_order, no_verify) 
 @click.option("--outlier-k-mad", type=float, default=None, help="Also exclude norm > median + k*MAD (off by default).")
 @click.option("--author", default="platoskey")
 def eval_llm(donor, recipient, regime, out_dir, source, max_facts, layer_min_frac, layer_max_frac, layer_stride,
-             refine_top, max_val_pairs, method, scale_mode, ridge_alpha, donor_revision, recipient_revision, card_id,
+             refine_top, max_val_pairs, method, scale_mode, fit_facts, ridge_alpha, donor_revision, recipient_revision, card_id,
              device, dtype, batch_size, seed, outlier_ratio, outlier_k_mad, author) -> None:
     """Factual-recall patching eval (val-selected layers, held-out test, controls)."""
     from .evals.llm_factual import run_llm_eval
@@ -210,6 +212,7 @@ def eval_llm(donor, recipient, regime, out_dir, source, max_facts, layer_min_fra
     summary = run_llm_eval(donor, recipient, regime, out_dir, source=source, max_facts=max_facts or None,
                            layer_min_frac=layer_min_frac, layer_max_frac=layer_max_frac, layer_stride=layer_stride,
                            refine_top=refine_top, max_val_pairs=max_val_pairs, method=method, scale_mode=scale_mode,
+                           fit_facts=fit_facts,
                            ridge_alpha=ridge_alpha, donor_revision=donor_revision, recipient_revision=recipient_revision,
                            card_id=card_id, device=device, dtype=dtype, batch_size=batch_size, seed=seed, author=author,
                            repro_command=_repro(), outlier_ratio=outlier_ratio, outlier_k_mad=outlier_k_mad)
@@ -227,6 +230,8 @@ def eval_llm(donor, recipient, regime, out_dir, source, max_facts, layer_min_fra
               help="Calibration texts: an out-of-domain corpus, or documents sampled from the index itself.")
 @click.option("--n-calib", type=int, default=10000, show_default=True)
 @click.option("--calib-sweep", default="", help="Comma-separated smaller calibration sizes for learning_curve.json.")
+@click.option("--mean-variant", type=click.Choice(["auto", "with", "without"]), default="auto", show_default=True,
+              help="Whether the published key adds the target mean; auto: with it for documents, without it for queries.")
 @click.option("--device", default="auto")
 @click.option("--batch-size", type=int, default=64)
 @click.option("--seed", type=int, default=0)
@@ -240,7 +245,7 @@ def eval_llm(donor, recipient, regime, out_dir, source, max_facts, layer_min_fra
 @click.option("--cache-dir", default=None, type=click.Path(file_okay=False), help="Share encoded vectors between runs (default: <out-dir>/cache).")
 @click.option("--id", "card_id", default=None, help="Card id and file stem (default: derived from models, direction and dataset).")
 @click.option("--author", default="platoskey")
-def eval_embeddings(old_model, new_model, direction, out_dir, dataset, calib_source, n_calib, calib_sweep, device, batch_size,
+def eval_embeddings(old_model, new_model, direction, out_dir, dataset, calib_source, n_calib, calib_sweep, mean_variant, device, batch_size,
                     seed, trust_remote_code, old_query_prefix, old_doc_prefix, new_query_prefix, new_doc_prefix,
                     old_revision, new_revision, cache_dir, card_id, author) -> None:
     """BEIR migration eval (query_to_old_index or doc_to_new_index)."""
@@ -251,12 +256,13 @@ def eval_embeddings(old_model, new_model, direction, out_dir, dataset, calib_sou
     except ValueError:
         raise click.UsageError("--calib-sweep takes comma-separated integers")
     s = run_embeddings_eval(old_model, new_model, direction, out_dir, dataset=dataset, calib_source=calib_source,
-                            n_calib=n_calib, calib_sweep=sweep, device=device, batch_size=batch_size, seed=seed,
+                            n_calib=n_calib, calib_sweep=sweep, mean_variant=mean_variant, device=device,
+                            batch_size=batch_size, seed=seed,
                             trust_remote_code=trust_remote_code, old_query_prefix=old_query_prefix,
                             old_doc_prefix=old_doc_prefix, new_query_prefix=new_query_prefix,
                             new_doc_prefix=new_doc_prefix, old_revision=old_revision, new_revision=new_revision,
                             cache_dir=cache_dir, card_id=card_id, author=author, repro_command=_repro())
-    click.echo(json.dumps({k: s[k] for k in ("card_id", "direction", "dataset", "regime", "metrics", "variant_selection",
+    click.echo(json.dumps({k: s[k] for k in ("card_id", "direction", "dataset", "regime", "metrics", "variant",
                                              "deltas", "ridge_alpha")}, indent=2))
 
 

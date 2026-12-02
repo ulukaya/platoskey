@@ -3,22 +3,27 @@
 # (each embedding pair under out-of-domain and own-index calibration).
 #
 # The harness code that runs is the checkout this script lives in. Results go to
-# $PLATOSKEY_OUT/artifacts/runs/<card id>/ (default: the same checkout), one directory per card,
-# with the full output of each run in run.log. Finished runs are skipped, so the script can be
-# re-run after an interruption. Expect hours on a laptop GPU.
+# $PLATOSKEY_OUT/$PLATOSKEY_RUNS/<card id>/ (default: artifacts/runs in the same checkout), one
+# directory per card, with the full output of each run in run.log. Finished runs are skipped, so
+# the script can be re-run after an interruption. Expect hours on a laptop GPU.
+#
+# Every benchmark runs once per seed in $SEEDS (default "0 1 2"). Seed 0 is the published card;
+# the others go to <card id>--s<seed>/ and are published as replicates of that card.
 #
 #   scripts/run_day1_benchmarks.sh            # everything
 #   scripts/run_day1_benchmarks.sh emb        # embeddings only
 #   scripts/run_day1_benchmarks.sh llm        # LLM pairs only
 #
-# Then: python scripts/publish_registry.py && python scripts/analyze_runs.py
+# Then: python scripts/publish_registry.py --runs <runs dir> && python scripts/analyze_runs.py
 set -uo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${PLATOSKEY_OUT:-$SRC}"
 PYTHON="${PYTHON:-$OUT/.venv/bin/python}"
 ONLY="${1:-all}"
-RUNS="artifacts/runs"
+RUNS="${PLATOSKEY_RUNS:-artifacts/runs}"
+SEEDS="${SEEDS:-0 1 2}"
+SEED=0
 EMB_CACHE="artifacts/cache/emb"
 AUTHOR="Plato's Key Index (platoskey.dev)"
 LLM_BATCH="${LLM_BATCH:-128}"
@@ -58,21 +63,26 @@ finish() {
   fi
 }
 
+# Card id for the current seed: the bare id for seed 0, <id>--s<seed> otherwise.
+seeded() { if [ "$SEED" = 0 ]; then echo "$1"; else echo "$1--s$SEED"; fi; }
+
 run_llm() {
-  local slug="$1" donor="$2" recip="$3" regime="$4" out="$RUNS/$1"
+  local slug donor="$2" recip="$3" regime="$4" out
+  slug="$(seeded "$1")"; out="$RUNS/$slug"
   if [ -f "$out/$slug.card.json" ]; then echo "[SKIP] $slug"; return; fi
   mkdir -p "$out"
   echo "[RUN]  $slug  ($donor -> $recip, $regime)  $(date '+%H:%M:%S')"
   platoskey -v eval-llm \
     --donor "$donor" --donor-revision "$(rev "$donor")" \
     --recipient "$recip" --recipient-revision "$(rev "$recip")" \
-    --regime "$regime" --max-facts 0 --max-val-pairs 400 --batch-size "$LLM_BATCH" \
+    --regime "$regime" --max-facts 0 --max-val-pairs 400 --batch-size "$LLM_BATCH" --seed "$SEED" \
     --id "$slug" --author "$AUTHOR" --out-dir "$out" > "$out/run.log" 2>&1
   finish "$slug" $?
 }
 
 run_emb() {
-  local slug="$1" old="$2" new="$3" direction="$4" dataset="$5" calib="$6" n_calib="$7" sweep="$8" out="$RUNS/$1"
+  local slug old="$2" new="$3" direction="$4" dataset="$5" calib="$6" n_calib="$7" sweep="$8" out
+  slug="$(seeded "$1")"; out="$RUNS/$slug"
   if [ -f "$out/$slug.card.json" ]; then echo "[SKIP] $slug"; return; fi
   mkdir -p "$out"
   echo "[RUN]  $slug  ($old index, $new queries/docs, $direction, $dataset, $calib)  $(date '+%H:%M:%S')"
@@ -80,7 +90,7 @@ run_emb() {
     --old-model "$old" --old-revision "$(rev "$old")" \
     --new-model "$new" --new-revision "$(rev "$new")" \
     --direction "$direction" --dataset "$dataset" \
-    --calib "$calib" --n-calib "$n_calib" --calib-sweep "$sweep" \
+    --calib "$calib" --n-calib "$n_calib" --calib-sweep "$sweep" --seed "$SEED" \
     --cache-dir "$EMB_CACHE" --id "$slug" --author "$AUTHOR" --out-dir "$out" > "$out/run.log" 2>&1
   finish "$slug" $?
 }
@@ -92,6 +102,8 @@ emb_pair() {
   run_emb "$slug-index" "$old" "$new" "$direction" "$dataset" index_sample 1000 "100,250,500"
 }
 
+for SEED in $SEEDS; do
+echo "== seed $SEED"
 if [ "$ONLY" = all ] || [ "$ONLY" = emb ]; then
   emb_pair bge-base-to-e5-large-query-scifact   intfloat/e5-large-v2 BAAI/bge-base-en-v1.5 query_to_old_index scifact
   emb_pair e5-large-to-bge-base-doc-scifact     intfloat/e5-large-v2 BAAI/bge-base-en-v1.5 doc_to_new_index   scifact
@@ -112,6 +124,8 @@ if [ "$ONLY" = all ] || [ "$ONLY" = llm ]; then
   run_llm gemma2-2b-to-qwen2.5-1.5b-base    google/gemma-2-2b    Qwen/Qwen2.5-1.5B          base_to_base
   run_llm gemma2-2b-to-qwen2.5-1.5b-it      google/gemma-2-2b-it Qwen/Qwen2.5-1.5B-Instruct instruct_to_instruct_chat
 fi
+
+done
 
 if [ "${#FAILED[@]}" -gt 0 ]; then
   echo "FAILED: ${FAILED[*]}"

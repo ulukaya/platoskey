@@ -198,6 +198,13 @@ def test_llm_eval_finds_the_functional_layers_and_reports_the_search(toy_run, to
     assert max(ev["baselines"][c] for c in ("shuffled_control", "random_orthogonal", "mean_key", "unpatched")) < 0.3
     assert "least_squares_scale" in ev["baselines"]
     sm = ev["secondary_metrics"]
+    # The key is fit only on training facts both models recall; the fit on all of them is a baseline.
+    assert sm["fit_facts"] == "jointly_known" and "fit_all_facts" in ev["baselines"]
+    assert card["calibration"]["n_samples"] == summary["n"]["train_calib"] < summary["n"]["train_all"]
+    # Self-swap is also scored at every recipient layer (on validation), to show how the reference depends on the layer.
+    by_layer = {row["l_recip"]: row["val_self_swap"] for row in summary["self_swap_by_layer"]}
+    assert sorted(by_layer) == summary["layer_selection"]["searched"]["recipient"]
+    assert sm["val_self_swap_best_layer"] == 2 and sm["val_self_swap_best"] == by_layer[2] == sm["val_self_swap_at_selected"]
     assert sm["scale_mode"] == "norm_ratio"
     assert sm["selected_layer_on_grid_edge"] is False and sm["layers_within_1se"] >= 1
     assert not [k for k in sm if "dark_memory" in k]
@@ -208,6 +215,29 @@ def test_llm_eval_finds_the_functional_layers_and_reports_the_search(toy_run, to
     assert {c["stage"] for c in grid} == {"coarse", "refine"}
     assert all(c["se"] == pytest.approx(L.binomial_se(c["val_transfer_accuracy"], c["n"])) for c in grid)
     assert not any("edge" in m for m in card["failure_modes"])
+
+
+def test_the_seed_changes_the_split_and_seed_zero_keeps_the_published_one():
+    facts = toy_facts()
+    by_seed = {seed: L.load_or_build_factset(facts=facts, dataset_id="toy/facts", max_facts=None, seed=seed) for seed in (0, 1)}
+    assert by_seed[0].dataset_hash == L.dataset_hash(L.subject_disjoint_split(facts))  # the default salt
+    assert by_seed[0].dataset_hash != by_seed[1].dataset_hash
+    assert {f.fact_id for f in by_seed[0].splits["test"]} != {f.fact_id for f in by_seed[1].splits["test"]}
+    L.assert_subject_disjoint(by_seed[1].splits)
+    again = L.load_or_build_factset(facts=facts, dataset_id="toy/facts", max_facts=None, seed=1)
+    assert again.dataset_hash == by_seed[1].dataset_hash
+
+
+def test_llm_eval_can_fit_on_all_training_facts_instead(toy, tmp_path):
+    fs, donor, recip = toy
+    summary = L.run_llm_eval("toy/donor", "toy/recipient", "base_to_base", tmp_path, donor_lm=donor, recipient_lm=recip,
+                             factset=fs, n_boot=50, card_id="toy-all", fit_facts="all")
+    card = load_card(tmp_path / "toy-all.card.json")
+    assert card["evaluation"]["secondary_metrics"]["fit_facts"] == "all" and "fit_known_facts" in card["evaluation"]["baselines"]
+    assert summary["n"]["train_calib"] == summary["n"]["train_all"]
+    with pytest.raises(ValueError, match="fit_facts"):
+        L.run_llm_eval("toy/donor", "toy/recipient", "base_to_base", tmp_path, donor_lm=donor, recipient_lm=recip,
+                       factset=fs, fit_facts="some")
 
 
 def test_llm_eval_flags_a_selection_on_the_edge_of_the_searched_range(toy, tmp_path):
@@ -359,21 +389,30 @@ def test_index_sample_calibration_uses_index_documents_and_never_the_queries(enc
     assert sa["learning_curve"] == curve["points"]
 
 
-def test_published_variant_is_chosen_on_the_calibration_holdout_not_on_test(encoders, tmp_path):
+def test_published_variant_is_fixed_by_direction_and_never_by_the_test_queries(encoders, tmp_path):
     g = rng(3)
     calib = [" ".join(f"w{j}" for j in g.choice(600, 6, replace=False)) for _ in range(300)]
+    old, new = encoders
     sa, ca = _emb_run(tmp_path / "a", encoders, toy_beir(1), calib_texts=list(calib))
     _, cb = _emb_run(tmp_path / "b", encoders, toy_beir(2), calib_texts=list(calib))
     assert ca["regime"] == "out_of_domain"
-    sel = sa["variant_selection"]
-    variants = ("scaled_procrustes", "scaled_procrustes_no_mu_tgt")
-    best = max(variants, key=lambda v: (sel[v]["holdout_mrr"], sel[v]["holdout_cosine"]))
-    assert sel["selected"] == best == ca["evaluation"]["secondary_metrics"]["selected_variant"]
-    assert ("add_mu_tgt" in ca["transform"]["apply_order"]) == (best == "scaled_procrustes")
-    other = next(v for v in variants if v != best)
-    assert other in ca["evaluation"]["baselines"] and best not in ca["evaluation"]["baselines"]
-    assert ca["evaluation"]["score"] == pytest.approx(sa["metrics"][best]["ndcg_at_10"])
+    # Query-side mapping publishes the map without the target mean; the one with it is a baseline.
+    assert sa["variant"]["selected"] == ca["evaluation"]["secondary_metrics"]["selected_variant"] == "scaled_procrustes_no_mu_tgt"
+    assert sa["variant"]["rule"] == ca["evaluation"]["secondary_metrics"]["variant_rule"] == "by_direction"
+    assert "add_mu_tgt" not in ca["transform"]["apply_order"] and "mu_tgt" not in ca["transform"]["tensor_names"]
+    assert "scaled_procrustes" in ca["evaluation"]["baselines"] and "scaled_procrustes_no_mu_tgt" not in ca["evaluation"]["baselines"]
+    assert ca["evaluation"]["score"] == pytest.approx(sa["metrics"]["scaled_procrustes_no_mu_tgt"]["ndcg_at_10"])
     assert ca["transform"]["artifact_sha256"] == cb["transform"]["artifact_sha256"]
+
+    # Document translation publishes the map with the target mean; either choice can be forced.
+    doc = E.run_embeddings_eval("fake/old", "fake/new", "doc_to_new_index", tmp_path / "doc", old_encoder=old, new_encoder=new,
+                                data=toy_beir(1), n_boot=50, calib_texts=list(calib), card_id="toy-doc")
+    assert doc["variant"]["selected"] == "scaled_procrustes"
+    assert "add_mu_tgt" in load_card(tmp_path / "doc" / "toy-doc.card.json")["transform"]["apply_order"]
+    forced = E.run_embeddings_eval("fake/old", "fake/new", "query_to_old_index", tmp_path / "forced", old_encoder=old,
+                                   new_encoder=new, data=toy_beir(1), n_boot=50, calib_texts=list(calib), card_id="toy-forced",
+                                   mean_variant="with")
+    assert forced["variant"] == {**forced["variant"], "selected": "scaled_procrustes", "rule": "forced"}
 
 
 def test_embeddings_evaluate_only_reproduces_the_card_and_checks_the_dataset(encoders, tmp_path):
@@ -417,10 +456,16 @@ def test_published_evidence_regenerates_the_findings(toy, encoders, tmp_path):
     E.run_embeddings_eval("fake/old", "fake/new", "query_to_old_index", runs / "toy-emb-index", old_encoder=old,
                           new_encoder=new, data=toy_beir(1), n_boot=100, calib_source="index_sample", n_calib=100,
                           card_id="toy-emb-index")
+    # A second seed of one run: published as a replicate of its card, not as a card of its own.
+    other_split = L.load_or_build_factset(facts=toy_facts(), dataset_id="toy/facts", max_facts=None, seed=1)
+    L.run_llm_eval("toy/donor", "toy/recipient", "base_to_base", runs / "toy-base--s1", donor_lm=donor, recipient_lm=recip,
+                   factset=other_split, n_boot=100, seed=1, card_id="toy-base--s1")
     (runs / "_scratch").mkdir()
     publish, analyze = _script("publish_registry"), _script("analyze_runs")
 
     assert publish.publish(runs, registry) == ["toy-base", "toy-emb", "toy-emb-index", "toy-it"]
+    assert not (registry / "cards" / "toy-base--s1.card.json").exists()
+    assert {p.name for p in (registry / "evidence" / "toy-base" / "replicates" / "seed1").iterdir()} == {"summary.json", "results.jsonl.gz"}
     log = registry / "evidence" / "toy-base" / "results.jsonl.gz"
     first = log.read_bytes()
     publish.publish(runs, registry)
@@ -435,6 +480,9 @@ def test_published_evidence_regenerates_the_findings(toy, encoders, tmp_path):
     # The same toy models under two regimes agree on every common fact.
     assert "| donor → recipient | `toy-base` | `toy-it` |" in text and "| 0 | 0 | 1.000 |" in text
     assert "| new → old | query to old index | toy/beir |" in text and "own index sample, 90 texts" in text
+    seeds = next(line for line in text.splitlines() if line.startswith("| `toy-base` | 2 |"))
+    replicate = json.loads((registry / "evidence" / "toy-base" / "replicates" / "seed1" / "summary.json").read_text())
+    assert f"{100 * replicate['accuracy']['transfer']:.1f}%" in seeds
     analyze.main(["--registry", str(registry), "--out", str(tmp_path / "FINDINGS.md")])
     assert (tmp_path / "FINDINGS.md").read_text(encoding="utf-8") == text
 
