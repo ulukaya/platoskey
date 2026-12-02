@@ -146,7 +146,14 @@ def fit_orthogonal_procrustes(
     mu_y = Y.mean(0) if center else np.zeros(d_y)
     Xc, Yc = X - mu_x, Y - mu_y
     M = Xc.T @ Yc
-    U, S, Vt = np.linalg.svd(M, full_matrices=False)
+    try:
+        U, S, Vt = np.linalg.svd(M, full_matrices=False)
+    except np.linalg.LinAlgError:
+        # LAPACK's divide-and-conquer driver can fail to converge on rank-deficient matrices
+        # (fewer calibration samples than dimensions); the QR-iteration driver does not.
+        from scipy.linalg import svd as robust_svd
+
+        U, S, Vt = robust_svd(M, full_matrices=False, lapack_driver="gesvd")
     kmax = min(d_x, d_y)
     k = kmax if rank is None else int(rank)
     if not 1 <= k <= kmax:

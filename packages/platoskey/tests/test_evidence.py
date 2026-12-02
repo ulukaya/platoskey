@@ -60,6 +60,19 @@ def test_norm_ratio_scale_is_the_frobenius_ratio_and_not_smaller_than_least_squa
         M.fit_orthogonal_procrustes(X, Y, scale_mode="bogus")
 
 
+def test_procrustes_survives_the_default_svd_not_converging(monkeypatch):
+    X, Y = rng(0).standard_normal((40, 64)), rng(1).standard_normal((40, 48))  # fewer samples than dimensions
+    expected = M.fit_orthogonal_procrustes(X, Y, scale_mode="norm_ratio")
+
+    def no_convergence(*args, **kwargs):
+        raise np.linalg.LinAlgError("SVD did not converge")
+
+    monkeypatch.setattr(np.linalg, "svd", no_convergence)
+    key = M.fit_orthogonal_procrustes(X, Y, scale_mode="norm_ratio")
+    assert key.tensors["scale"][0] == pytest.approx(expected.tensors["scale"][0])
+    np.testing.assert_allclose(key.apply(X), expected.apply(X), atol=1e-8)
+
+
 def test_saving_the_same_key_always_writes_the_same_bytes(tmp_path):
     from platoskey.cards import build_card, endpoint
     from platoskey.io import save_key
