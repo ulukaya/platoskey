@@ -114,18 +114,21 @@
   },
   "n_calib": 5000,
   "calib_dataset": "fancyzhx/ag_news",
-  "variant_selection": {
-    "criterion": "holdout_mrr",
-    "scaled_procrustes": {
-      "holdout_mrr": 0.9923333333333333,
-      "holdout_cosine": 0.6440667731034289
-    },
-    "scaled_procrustes_no_mu_tgt": {
-      "holdout_mrr": 0.9965,
-      "holdout_cosine": 0.6018885825502341
-    },
-    "selected": "scaled_procrustes_no_mu_tgt"
+  "variant": {
+    "rule": "by_direction",
+    "selected": "scaled_procrustes_no_mu_tgt",
+    "holdout": {
+      "scaled_procrustes": {
+        "holdout_mrr": 0.9923333333333333,
+        "holdout_cosine": 0.6440667731034289
+      },
+      "scaled_procrustes_no_mu_tgt": {
+        "holdout_mrr": 0.9965,
+        "holdout_cosine": 0.6018885825502341
+      }
+    }
   },
+  "seed": 0,
   "learning_curve": [
     {
       "n": 500,
@@ -199,5 +202,5 @@
       }
     }
   },
-  "seconds": 4.8
+  "seconds": 3.6
 }

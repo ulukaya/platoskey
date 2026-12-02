@@ -36,6 +36,10 @@ def pct(x: float | None, digits: int = 1) -> str:
     return "n/a" if x is None else f"{100 * x:.{digits}f}%"
 
 
+def points(x: float) -> str:
+    return f"{100 * x:.1f}"
+
+
 def num(x: float | None) -> str:
     return "n/a" if x is None else f"{x:.3f}"
 
@@ -159,8 +163,8 @@ def llm_sections(llm: list[dict]) -> list[str]:
 
     out += ["### Self-swap depends on the layer", "",
             "Self-swap is measured at the recipient layer the key was selected for. On validation pairs it is also "
-            "scored at every searched recipient layer. Where the selected layer is not the one where self-swap works "
-            "best, transfer can exceed its own reference.", ""]
+            "scored at every searched recipient layer. A selected layer where self-swap is weaker than at its best "
+            "layer lowers the reference; the summary below says how far that accounts for transfer above self-swap.", ""]
     out += table(["Card", "Recipient layer", "Validation transfer there", "Validation self-swap there",
                   "Best validation self-swap", "At layer"],
                  [[f"`{r['id']}`", str(r["card"]["recipient"]["layer"]), pct(r["summary"]["layer_selection"]["val_transfer_accuracy"]),
@@ -216,7 +220,7 @@ def llm_sections(llm: list[dict]) -> list[str]:
             "Two runs of the same model pair are compared on the test facts both of them scored (the fact whose state is "
             "transferred; the prompt it is patched into can differ between runs). Discordant facts transfer in one run "
             "only; the p-value is the exact two-sided McNemar test on them.", ""]
-    rows, significant = [], []
+    rows, significant, chat_higher = [], [], []
     for (donor, recip), members in groups.items():
         for a, b in combinations(members, 2):
             common = sorted(set(a["transfer"]) & set(b["transfer"]))
@@ -226,6 +230,8 @@ def llm_sections(llm: list[dict]) -> list[str]:
             only_b = sum(b["transfer"][f] and not a["transfer"][f] for f in common)
             p = mcnemar_exact(only_a, only_b)
             significant.append(p < 0.05)
+            if p < 0.05:
+                chat_higher.append(b["card"]["regime"] == "instruct_to_instruct_chat" and only_b > only_a)
             rows.append([f"{donor} → {recip}", f"`{a['id']}`", f"`{b['id']}`", str(len(common)),
                          pct(sum(a["transfer"][f] for f in common) / len(common)),
                          pct(sum(b["transfer"][f] for f in common) / len(common)), str(only_a), str(only_b), f"{p:.3f}"])
@@ -260,13 +266,45 @@ def llm_sections(llm: list[dict]) -> list[str]:
 
     tied = sum(len(within_1se(r)) > 1 for r in llm)
     edge = sum(r["summary"]["layer_selection"]["on_grid_edge"] for r in llm)
+    score = [r["ev"]["score"] for r in llm]
+    ref = [r["ev"]["baselines"]["self_swap"] for r in llm]
+    control = max(r["ev"]["baselines"].get(c) or 0.0 for r in llm for c in CONTROLS)
     out += ["### Summary", "",
-            f"- Layer selection: in {tied} of {len(llm)} runs more than one grid cell is within one standard error of the "
+            f"- Transfer ranges from {pct(min(score))} to {pct(max(score))} and self-swap from {pct(min(ref))} to "
+            f"{pct(max(ref))}; the highest control in any run is {pct(control)}."]
+    scale = [r["ev"]["score"] - v for r in llm for k, v in r["ev"]["baselines"].items() if k.endswith("_scale")]
+    if scale:
+        out.append(f"- Scale: the published scale scores higher than the other one in {sum(d > 0 for d in scale)} of "
+                   f"{len(scale)} runs (by {points(min(scale))} to {points(max(scale))} points).")
+    fit = [r["ev"]["baselines"]["fit_all_facts"] - r["ev"]["score"] for r in llm if "fit_all_facts" in r["ev"]["baselines"]]
+    if fit:
+        out.append(f"- Calibration facts: fitting on every training fact scores higher than fitting on the jointly recalled "
+                   f"ones in {sum(d > 0 for d in fit)} of {len(fit)} runs (by {points(min(fit))} to {points(max(fit))} points).")
+    above = [r for r in llm if r["ev"]["score"] > r["ev"]["baselines"]["self_swap"]]
+    out.append(f"- Transfer above self-swap: {len(above)} of {len(llm)} runs; in {sum(r['ev']['ci_95'][0] > r['ev']['baselines']['self_swap'] for r in above)} "
+               "of them self-swap lies below the transfer confidence interval.")
+    for r in above:
+        per = [r["seeds"][s]["summary"]["accuracy"] for s in sorted(r["seeds"])]
+        out.append(f"  - `{r['id']}`: on validation, self-swap at the selected recipient layer is "
+                   f"{pct(r['sm']['val_self_swap_at_selected'])} against {pct(r['sm']['val_self_swap_best'])} at its best layer; "
+                   f"transfer is above self-swap in {sum(a['transfer'] > a['self_swap'] for a in per)} of {len(per)} seeds.")
+    if len(seeds) > 1:
+        spread = [max(v) - min(v) for v in ([r["seeds"][s]["summary"]["accuracy"]["transfer"] for s in r["seeds"]] for r in llm)]
+        picks = sum(len({(r["seeds"][s]["summary"]["l_donor"], r["seeds"][s]["summary"]["l_recip"]) for s in r["seeds"]}) > 1 for r in llm)
+        out.append(f"- Seeds: across {len(seeds)} seeds a run's transfer varies by {points(min(spread))} to {points(max(spread))} points; "
+                   f"the selected layer pair differs between seeds in {picks} of {len(llm)} runs.")
+    miss = [r["sm"]["miss_recovery"] for r in llm if r["sm"].get("miss_recovery") is not None]
+    if miss:
+        miss_control = max(r["sm"].get(k) or 0.0 for r in llm for k in ("miss_recovery_shuffled_control", "miss_recovery_mean_key"))
+        out.append(f"- Misses: the mapped donor state recovers {pct(min(miss))} to {pct(max(miss))} of the facts the recipient "
+                   f"misses; the highest control is {pct(miss_control)}.")
+    out += [f"- Layer selection: in {tied} of {len(llm)} runs more than one grid cell is within one standard error of the "
             f"selected one; {edge} of {len(llm)} selections sit on the edge of the searched range.",
             f"- Regime and layers: the within-1-SE layer ranges overlap on both sides in {sum(overlaps)} of {len(overlaps)} "
             "same-pair comparisons.",
             f"- Regime and transfer: {sum(significant)} of {len(significant)} same-pair comparisons differ at p < 0.05 "
-            "(exact McNemar, not corrected for multiple comparisons).", ""]
+            f"(exact McNemar, not corrected for multiple comparisons); in {sum(chat_higher)} of those {len(chat_higher)} the "
+            "higher run is the instruct pair under the chat template.", ""]
     return out
 
 
@@ -370,11 +408,13 @@ def render(registry: Path) -> str:
     llm = [r for r in runs if r["card"]["track"] == "llm"]
     emb = [r for r in runs if r["card"]["track"] == "embeddings"]
     commits = sorted({r["ev"].get("evaluator_commit") or "unknown" for r in runs})
+    n_seeds = sorted({len(r["seeds"]) for r in runs})
+    seeds = f"{n_seeds[0]} seed{'s' if n_seeds[0] > 1 else ''} each" if len(n_seeds) == 1 else f"{n_seeds[0]} to {n_seeds[-1]} seeds each"
     out = ["# Findings", "",
            "Generated by `scripts/analyze_runs.py` from `registry/cards/` and `registry/evidence/`. Do not edit this file: "
            "change the data or the script and regenerate it. Every number can be recomputed from the per-example logs in "
            "`registry/evidence/<card id>/`, and `platoskey reproduce` repeats a card's test from scratch.", "",
-           f"{len(llm)} LLM runs and {len(emb)} embedding runs, single seed, small open models "
+           f"{len(llm)} LLM runs and {len(emb)} embedding runs, {seeds}, small open models "
            f"(evaluator commit{'s' if len(commits) > 1 else ''} {', '.join(f'`{c[:12]}`' for c in commits)}).", ""]
     if llm:
         out += llm_sections(llm)

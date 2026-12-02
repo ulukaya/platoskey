@@ -75,7 +75,7 @@
     "dataset_id": "mteb/scifact:corpus-sample",
     "dataset_hash": "dba75f2f7f022cdc3a31a2e836a687deaee62f8b0effb97df69b01ba91cf50d0",
     "n_samples": 900,
-    "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+    "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha)",
     "leak_filtered": true,
     "outlier_filtered": false
   },
@@ -113,19 +113,20 @@
       "ridge_alpha": 1.0,
       "calib_val_cosine": 0.5701221324977299,
       "selected_variant": "scaled_procrustes_no_mu_tgt",
+      "variant_rule": "by_direction",
       "holdout_mrr.scaled_procrustes": 0.9825,
       "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.9833333333333333,
       "calib_role": "doc",
       "calib_fraction_of_index": 0.19293845263360987,
       "n_calib_overlap_removed": 0,
       "n_docs": 5183,
-      "protocol.harness": "platoskey.embeddings_beir/2",
+      "protocol.harness": "platoskey.embeddings_beir/3",
       "protocol.dataset": "scifact",
       "protocol.seed": 0,
       "protocol.prompts_sha256": "4c955a889eed01116933c287c23df42826c835cc744a4662ebbe9be837cd442a"
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-minilm-query-scifact-index",
-    "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+    "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-minilm-query-scifact-index",
+    "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
   },
   "failure_modes": [
     "mapped retrieval is significantly worse than old_native (delta -0.069)"

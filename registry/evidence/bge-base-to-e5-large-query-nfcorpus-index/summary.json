@@ -25,8 +25,8 @@
       "recall_at_100": 0.32333976727318536
     },
     "shuffled_control": {
-      "ndcg_at_10": 0.008129371649890575,
-      "recall_at_100": 0.02913485359278184
+      "ndcg_at_10": 0.007465101877051187,
+      "recall_at_100": 0.023332249730013802
     }
   },
   "ndcg_ci_95": {
@@ -51,8 +51,8 @@
       0.34139185553289386
     ],
     "shuffled_control": [
-      0.0048443437114573515,
-      0.011895598765317622
+      0.004144846953836168,
+      0.011146086850812554
     ]
   },
   "deltas": {
@@ -87,14 +87,14 @@
       "ci_high": -0.05052503344207479
     },
     "shuffled_control_vs_old_native": {
-      "delta": -0.3641029328216948,
-      "ci_low": -0.4001022023062974,
-      "ci_high": -0.32927321396823717
+      "delta": -0.36476720259453416,
+      "ci_low": -0.4006536944507725,
+      "ci_high": -0.3298050584228188
     },
     "shuffled_control_vs_new_native": {
-      "delta": -0.3655566018776076,
-      "ci_low": -0.4003000539656404,
-      "ci_high": -0.3288299225211897
+      "delta": -0.366220871650447,
+      "ci_low": -0.4010430382619071,
+      "ci_high": -0.32967507857506806
     }
   },
   "ridge_val_cosine": {
@@ -110,22 +110,25 @@
     "scaled_procrustes": 0.916338473073177,
     "scaled_procrustes_no_mu_tgt": 0.2904149924414901,
     "ridge": 0.9297799192297767,
-    "shuffled_control": 0.8492086499244089
+    "shuffled_control": 0.003054150832833341
   },
   "n_calib": 1000,
   "calib_dataset": "mteb/nfcorpus:corpus-sample",
-  "variant_selection": {
-    "criterion": "holdout_mrr",
-    "scaled_procrustes": {
-      "holdout_mrr": 0.99,
-      "holdout_cosine": 0.916338473073177
-    },
-    "scaled_procrustes_no_mu_tgt": {
-      "holdout_mrr": 0.99,
-      "holdout_cosine": 0.2904149924414901
-    },
-    "selected": "scaled_procrustes"
+  "variant": {
+    "rule": "by_direction",
+    "selected": "scaled_procrustes_no_mu_tgt",
+    "holdout": {
+      "scaled_procrustes": {
+        "holdout_mrr": 0.99,
+        "holdout_cosine": 0.916338473073177
+      },
+      "scaled_procrustes_no_mu_tgt": {
+        "holdout_mrr": 0.99,
+        "holdout_cosine": 0.2904149924414901
+      }
+    }
   },
+  "seed": 0,
   "learning_curve": [
     {
       "n": 100,

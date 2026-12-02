@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T00:49:16Z",
+  "generated_at": "2026-12-02T16:04:56Z",
   "schema_version": "0.1.0",
   "n_cards": 26,
   "cards": [
@@ -81,7 +81,7 @@
         "dataset_id": "fancyzhx/ag_news",
         "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
         "n_samples": 4500,
-        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -119,19 +119,20 @@
           "ridge_alpha": 1.0,
           "calib_val_cosine": 0.32152886600288855,
           "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.9897311111111111,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.997,
           "calib_role": "query",
           "calib_fraction_of_index": null,
           "n_calib_overlap_removed": 0,
           "n_docs": 3633,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "nfcorpus",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-e5-large-query-nfcorpus",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
         "mapped retrieval is significantly worse than old_native (delta -0.122)"
@@ -157,7 +158,7 @@
       "track": "embeddings",
       "status": "verified_original",
       "title": "BAAI/bge-base-en-v1.5 -> intfloat/e5-large-v2 (query_to_old_index, nfcorpus)",
-      "summary": "nDCG@10 0.3186 vs old_native 0.3722 / new_native 0.3737 on mteb/nfcorpus (323 queries).",
+      "summary": "nDCG@10 0.2780 vs old_native 0.3722 / new_native 0.3737 on mteb/nfcorpus (323 queries).",
       "direction": "query_to_old_index",
       "regime": "in_domain_index_sample",
       "donor": {
@@ -187,7 +188,6 @@
           "center_src",
           "matmul_W",
           "scale",
-          "add_mu_tgt",
           "l2_normalize_out"
         ],
         "matrix_orientation": "row_vector_xW",
@@ -197,7 +197,6 @@
         "tensor_names": {
           "W": "W",
           "mu_src": "mu_src",
-          "mu_tgt": "mu_tgt",
           "scale": "scale"
         },
         "fixture": {
@@ -213,25 +212,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            0.02034910143164866,
-            -0.05970356692799416,
-            -0.016445178317448676,
-            -0.014016199536561323,
-            -0.015375469310909065,
-            0.02767115583692911,
-            0.007188722558147784,
-            -0.024428458684406993
+            0.030790283185239426,
+            -0.02919299531976213,
+            -0.0482787506923035,
+            0.005344612659321215,
+            0.017845531249404276,
+            0.012351675809382564,
+            0.05484750643627137,
+            0.0024326895490247163
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "db3e43f5cc507e8ea136b3c38c6ea30aa3a20893cdea3082d5f9b2dceb1c1032",
+        "artifact_sha256": "1771e0cacd3955e8c220b7e53a97bd8a1b19162d4fba8caf91cf3cd2bd1a828e",
         "artifact_url": "bge-base-to-e5-large-query-nfcorpus-index.safetensors"
       },
       "calibration": {
         "dataset_id": "mteb/nfcorpus:corpus-sample",
         "dataset_hash": "b8d589884d77c3190967bcfa315840ef1d00697c7fb626ccbe2812f944545a3b",
         "n_samples": 900,
-        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -241,17 +240,17 @@
         "n_eval": 323,
         "primary_metric": "ndcg_at_10",
         "primary_metric_label": "nDCG@10 (BEIR test qrels)",
-        "score": 0.3185683044731977,
+        "score": 0.27797501173923517,
         "ci_95": [
-          0.28271350354037805,
-          0.35317510629421134
+          0.242136321278026,
+          0.31102527109494416
         ],
         "baselines": {
           "old_native": 0.37223230447158534,
           "new_native": 0.37368597352749816,
-          "scaled_procrustes_no_mu_tgt": 0.27797501173923517,
+          "scaled_procrustes": 0.3185683044731977,
           "ridge": 0.30659988378217407,
-          "shuffled_control": 0.008129371649890575
+          "shuffled_control": 0.007465101877051187
         },
         "secondary_metrics": {
           "recall_at_100.old_native": 0.340299717655973,
@@ -259,32 +258,35 @@
           "recall_at_100.scaled_procrustes": 0.3343951012126466,
           "recall_at_100.scaled_procrustes_no_mu_tgt": 0.30790180752803203,
           "recall_at_100.ridge": 0.32333976727318536,
-          "recall_at_100.shuffled_control": 0.02913485359278184,
-          "delta_vs_old_native": -0.05366399999838762,
-          "delta_vs_old_native_ci_low": -0.07301317990860356,
-          "delta_vs_old_native_ci_high": -0.03471981679987962,
-          "delta_vs_new_native": -0.05511766905430041,
-          "delta_vs_new_native_ci_low": -0.07090149942458093,
-          "delta_vs_new_native_ci_high": -0.039427087611598834,
+          "recall_at_100.shuffled_control": 0.023332249730013802,
+          "delta_vs_old_native": -0.09425729273235021,
+          "delta_vs_old_native_ci_low": -0.11777226429029462,
+          "delta_vs_old_native_ci_high": -0.07307535329936399,
+          "delta_vs_new_native": -0.095710961788263,
+          "delta_vs_new_native_ci_low": -0.11639925737091548,
+          "delta_vs_new_native_ci_high": -0.07564637994740601,
           "ridge_alpha": 0.1,
-          "calib_val_cosine": 0.916338473073177,
-          "selected_variant": "scaled_procrustes",
+          "calib_val_cosine": 0.2904149924414901,
+          "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.99,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.99,
           "calib_role": "doc",
           "calib_fraction_of_index": 0.2752546105147261,
           "n_calib_overlap_removed": 0,
           "n_docs": 3633,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "nfcorpus",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-e5-large-query-nfcorpus-index",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus-index",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
-        "mapped retrieval is significantly worse than old_native (delta -0.054)"
+        "mapped retrieval is significantly worse than old_native (delta -0.094)",
+        "adding add_mu_tgt improves retrieval on the test queries (0.319 vs 0.278)",
+        "ridge outperforms scaled Procrustes on this pair"
       ],
       "notes": "Per-query metrics: bge-base-to-e5-large-query-nfcorpus-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
@@ -379,7 +381,7 @@
         "dataset_id": "fancyzhx/ag_news",
         "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
         "n_samples": 4500,
-        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -417,19 +419,20 @@
           "ridge_alpha": 1.0,
           "calib_val_cosine": 0.32152886600288855,
           "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.9897311111111111,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.997,
           "calib_role": "query",
           "calib_fraction_of_index": null,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-e5-large-query-scifact",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-scifact",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
         "mapped retrieval is significantly worse than old_native (delta -0.199)"
@@ -455,7 +458,7 @@
       "track": "embeddings",
       "status": "verified_original",
       "title": "BAAI/bge-base-en-v1.5 -> intfloat/e5-large-v2 (query_to_old_index, scifact)",
-      "summary": "nDCG@10 0.6255 vs old_native 0.7222 / new_native 0.7404 on mteb/scifact (300 queries).",
+      "summary": "nDCG@10 0.6112 vs old_native 0.7222 / new_native 0.7404 on mteb/scifact (300 queries).",
       "direction": "query_to_old_index",
       "regime": "in_domain_index_sample",
       "donor": {
@@ -485,7 +488,6 @@
           "center_src",
           "matmul_W",
           "scale",
-          "add_mu_tgt",
           "l2_normalize_out"
         ],
         "matrix_orientation": "row_vector_xW",
@@ -495,7 +497,6 @@
         "tensor_names": {
           "W": "W",
           "mu_src": "mu_src",
-          "mu_tgt": "mu_tgt",
           "scale": "scale"
         },
         "fixture": {
@@ -511,25 +512,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            -0.014426788971095757,
-            -0.054152574353543176,
-            0.022316069444057708,
-            0.02112968766767972,
-            -0.0490512995889867,
-            0.041033473182787064,
-            -0.017133703245725922,
-            -0.0017813084731095996
+            -0.0200801865767658,
+            -0.03454995340391044,
+            0.0012659960913697342,
+            0.05839823051878564,
+            -0.024919132985413442,
+            0.03249849095183126,
+            0.03034315998085147,
+            0.025975461864850304
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "3f004aa1bb0dfba8a1940457b55896d468d295be45618a69c0d3e4fd8045ea34",
+        "artifact_sha256": "679e22fa1714944e5c9c713c1be18ee3f8fd88fe37fb66b0c8ba84aab8ef93ba",
         "artifact_url": "bge-base-to-e5-large-query-scifact-index.safetensors"
       },
       "calibration": {
         "dataset_id": "mteb/scifact:corpus-sample",
         "dataset_hash": "dba75f2f7f022cdc3a31a2e836a687deaee62f8b0effb97df69b01ba91cf50d0",
         "n_samples": 900,
-        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -539,17 +540,17 @@
         "n_eval": 300,
         "primary_metric": "ndcg_at_10",
         "primary_metric_label": "nDCG@10 (BEIR test qrels)",
-        "score": 0.6254887983424955,
+        "score": 0.6112053958451497,
         "ci_95": [
-          0.5814575256500583,
-          0.6706448636605628
+          0.5657884523458921,
+          0.6553712145950502
         ],
         "baselines": {
           "old_native": 0.7221519907613544,
           "new_native": 0.740391287918679,
-          "scaled_procrustes_no_mu_tgt": 0.6112053958451497,
+          "scaled_procrustes": 0.6254887983424955,
           "ridge": 0.556703629393117,
-          "shuffled_control": 0.0
+          "shuffled_control": 0.0011873572903600739
         },
         "secondary_metrics": {
           "recall_at_100.old_native": 0.9626666666666667,
@@ -557,32 +558,34 @@
           "recall_at_100.scaled_procrustes": 0.9293333333333333,
           "recall_at_100.scaled_procrustes_no_mu_tgt": 0.9076666666666667,
           "recall_at_100.ridge": 0.8853333333333334,
-          "recall_at_100.shuffled_control": 0.018333333333333333,
-          "delta_vs_old_native": -0.09666319241885889,
-          "delta_vs_old_native_ci_low": -0.12745261482605674,
-          "delta_vs_old_native_ci_high": -0.06297063364257256,
-          "delta_vs_new_native": -0.11490248957618349,
-          "delta_vs_new_native_ci_low": -0.14649354887516744,
-          "delta_vs_new_native_ci_high": -0.0800353992608175,
+          "recall_at_100.shuffled_control": 0.023333333333333334,
+          "delta_vs_old_native": -0.11094659491620476,
+          "delta_vs_old_native_ci_low": -0.1440566596379131,
+          "delta_vs_old_native_ci_high": -0.0768316051599032,
+          "delta_vs_new_native": -0.12918589207352937,
+          "delta_vs_new_native_ci_low": -0.16219325838548163,
+          "delta_vs_new_native_ci_high": -0.09659764744919716,
           "ridge_alpha": 1.0,
-          "calib_val_cosine": 0.9113240323627939,
-          "selected_variant": "scaled_procrustes",
+          "calib_val_cosine": 0.2758821443674425,
+          "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.99,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.98,
           "calib_role": "doc",
           "calib_fraction_of_index": 0.19293845263360987,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-e5-large-query-scifact-index",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-scifact-index",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
-        "mapped retrieval is significantly worse than old_native (delta -0.097)"
+        "mapped retrieval is significantly worse than old_native (delta -0.111)",
+        "adding add_mu_tgt improves retrieval on the test queries (0.625 vs 0.611)"
       ],
       "notes": "Per-query metrics: bge-base-to-e5-large-query-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
@@ -676,7 +679,7 @@
         "dataset_id": "fancyzhx/ag_news",
         "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
         "n_samples": 4500,
-        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -714,19 +717,20 @@
           "ridge_alpha": 1.0,
           "calib_val_cosine": 0.6018885825502341,
           "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.9923333333333333,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.9965,
           "calib_role": "query",
           "calib_fraction_of_index": null,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "4c955a889eed01116933c287c23df42826c835cc744a4662ebbe9be837cd442a"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-minilm-query-scifact",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-minilm-query-scifact",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
         "mapped retrieval is significantly worse than old_native (delta -0.335)"
@@ -823,7 +827,7 @@
         "dataset_id": "mteb/scifact:corpus-sample",
         "dataset_hash": "dba75f2f7f022cdc3a31a2e836a687deaee62f8b0effb97df69b01ba91cf50d0",
         "n_samples": 900,
-        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -861,19 +865,20 @@
           "ridge_alpha": 1.0,
           "calib_val_cosine": 0.5701221324977299,
           "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.9825,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.9833333333333333,
           "calib_role": "doc",
           "calib_fraction_of_index": 0.19293845263360987,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "4c955a889eed01116933c287c23df42826c835cc744a4662ebbe9be837cd442a"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-minilm-query-scifact-index",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-minilm-query-scifact-index",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
         "mapped retrieval is significantly worse than old_native (delta -0.069)"
@@ -1694,7 +1699,7 @@
       "track": "embeddings",
       "status": "verified_original",
       "title": "intfloat/e5-large-v2 -> BAAI/bge-base-en-v1.5 (doc_to_new_index, scifact)",
-      "summary": "nDCG@10 0.5021 vs old_native 0.7222 / new_native 0.7404 on mteb/scifact (300 queries).",
+      "summary": "nDCG@10 0.5407 vs old_native 0.7222 / new_native 0.7404 on mteb/scifact (300 queries).",
       "direction": "doc_to_new_index",
       "regime": "out_of_domain",
       "donor": {
@@ -1723,6 +1728,7 @@
           "center_src",
           "matmul_W",
           "scale",
+          "add_mu_tgt",
           "l2_normalize_out"
         ],
         "matrix_orientation": "row_vector_xW",
@@ -1732,6 +1738,7 @@
         "tensor_names": {
           "W": "W",
           "mu_src": "mu_src",
+          "mu_tgt": "mu_tgt",
           "scale": "scale"
         },
         "fixture": {
@@ -1747,25 +1754,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            0.037317607769896545,
-            0.01155419775582267,
-            0.037464522780152824,
-            -0.032048424623980894,
-            0.03662766391722807,
-            0.010986081863210434,
-            -0.003811813522940188,
-            -0.004385215783521068
+            0.012786548538310048,
+            -0.01047843979403572,
+            0.033098640196177746,
+            -0.03303955492614917,
+            0.05157318683594161,
+            0.0010724765439589906,
+            0.021382677618122885,
+            0.01909473754340325
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "537fdf585cf00bb9f04588bf367e5ab1f8817dedba72243122e056cc195c3ae4",
+        "artifact_sha256": "47dbf3efed2d9c11f555ffa397d955c2212a9d864d77d70b6ab7711c0bff6c98",
         "artifact_url": "e5-large-to-bge-base-doc-scifact.safetensors"
       },
       "calibration": {
         "dataset_id": "fancyzhx/ag_news",
         "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
         "n_samples": 4500,
-        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -1775,15 +1782,15 @@
         "n_eval": 300,
         "primary_metric": "ndcg_at_10",
         "primary_metric_label": "nDCG@10 (BEIR test qrels)",
-        "score": 0.5020779840813205,
+        "score": 0.5406755820604591,
         "ci_95": [
-          0.45613186350882606,
-          0.5497703005059253
+          0.49398854103408785,
+          0.58693511726108
         ],
         "baselines": {
           "old_native": 0.7221519907613544,
           "new_native": 0.740391287918679,
-          "scaled_procrustes": 0.5406755820604591,
+          "scaled_procrustes_no_mu_tgt": 0.5020779840813205,
           "ridge": 0.5169447025143032,
           "shuffled_control": 0.0
         },
@@ -1793,34 +1800,33 @@
           "recall_at_100.scaled_procrustes": 0.8726666666666667,
           "recall_at_100.scaled_procrustes_no_mu_tgt": 0.8503333333333334,
           "recall_at_100.ridge": 0.8476666666666667,
-          "recall_at_100.shuffled_control": 0.006666666666666667,
-          "delta_vs_old_native": -0.2200740066800338,
-          "delta_vs_old_native_ci_low": -0.25850327633951925,
-          "delta_vs_old_native_ci_high": -0.1800936002665122,
-          "delta_vs_new_native": -0.2383133038373584,
-          "delta_vs_new_native_ci_low": -0.2761897571376523,
-          "delta_vs_new_native_ci_high": -0.19721120482645482,
+          "recall_at_100.shuffled_control": 0.0033333333333333335,
+          "delta_vs_old_native": -0.18147640870089543,
+          "delta_vs_old_native_ci_low": -0.21708709718988972,
+          "delta_vs_old_native_ci_high": -0.14646511786958885,
+          "delta_vs_new_native": -0.19971570585822002,
+          "delta_vs_new_native_ci_low": -0.23498019671505432,
+          "delta_vs_new_native_ci_high": -0.1644478179782999,
           "ridge_alpha": 0.1,
-          "calib_val_cosine": 0.4826199861202538,
-          "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "calib_val_cosine": 0.8145254474250592,
+          "selected_variant": "scaled_procrustes",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.992,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.993,
           "calib_role": "doc",
           "calib_fraction_of_index": null,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/e5-large-to-bge-base-doc-scifact",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/e5-large-to-bge-base-doc-scifact",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
-        "mapped retrieval is significantly worse than old_native (delta -0.220)",
-        "adding add_mu_tgt improves retrieval on the test queries (0.541 vs 0.502); the calibration hold-out preferred this variant",
-        "ridge outperforms scaled Procrustes on this pair"
+        "mapped retrieval is significantly worse than old_native (delta -0.181)"
       ],
       "notes": "Per-query metrics: e5-large-to-bge-base-doc-scifact.per_query.jsonl; calibration sizes: learning_curve.json. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
@@ -1843,7 +1849,7 @@
       "track": "embeddings",
       "status": "verified_original",
       "title": "intfloat/e5-large-v2 -> BAAI/bge-base-en-v1.5 (doc_to_new_index, scifact)",
-      "summary": "nDCG@10 0.5898 vs old_native 0.7222 / new_native 0.7404 on mteb/scifact (300 queries).",
+      "summary": "nDCG@10 0.6364 vs old_native 0.7222 / new_native 0.7404 on mteb/scifact (300 queries).",
       "direction": "doc_to_new_index",
       "regime": "in_domain_index_sample",
       "donor": {
@@ -1872,6 +1878,7 @@
           "center_src",
           "matmul_W",
           "scale",
+          "add_mu_tgt",
           "l2_normalize_out"
         ],
         "matrix_orientation": "row_vector_xW",
@@ -1881,6 +1888,7 @@
         "tensor_names": {
           "W": "W",
           "mu_src": "mu_src",
+          "mu_tgt": "mu_tgt",
           "scale": "scale"
         },
         "fixture": {
@@ -1896,25 +1904,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            0.023342473489922407,
-            0.009860026649412592,
-            -0.02456884713269332,
-            0.015322890649745614,
-            -0.006138886192740578,
-            0.015482297648324246,
-            -0.018944983357550887,
-            -0.007685905239428412
+            0.013775817368704939,
+            0.006495860134162983,
+            -0.03813477799606212,
+            0.002901526488400131,
+            0.025208533988580327,
+            0.009996275351625922,
+            0.0078033989847388395,
+            0.0027388273193573905
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "b6ca52fac20e2cf60ba87c48a246eda71dbd94edc7900027b00c9c32a3f481ae",
+        "artifact_sha256": "0be43b59709834e3e734bce6f379ebe219c83cc432bd5c8a093a5095ddec5b87",
         "artifact_url": "e5-large-to-bge-base-doc-scifact-index.safetensors"
       },
       "calibration": {
         "dataset_id": "mteb/scifact:corpus-sample",
         "dataset_hash": "dba75f2f7f022cdc3a31a2e836a687deaee62f8b0effb97df69b01ba91cf50d0",
         "n_samples": 900,
-        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -1924,15 +1932,15 @@
         "n_eval": 300,
         "primary_metric": "ndcg_at_10",
         "primary_metric_label": "nDCG@10 (BEIR test qrels)",
-        "score": 0.5897702250867412,
+        "score": 0.6364342339602402,
         "ci_95": [
-          0.5433784788257757,
-          0.6365408949023539
+          0.5933697210645511,
+          0.6814788048863446
         ],
         "baselines": {
           "old_native": 0.7221519907613544,
           "new_native": 0.740391287918679,
-          "scaled_procrustes": 0.6364342339602402,
+          "scaled_procrustes_no_mu_tgt": 0.5897702250867412,
           "ridge": 0.6335911439360385,
           "shuffled_control": 0.0
         },
@@ -1942,34 +1950,33 @@
           "recall_at_100.scaled_procrustes": 0.9460000000000001,
           "recall_at_100.scaled_procrustes_no_mu_tgt": 0.9153333333333334,
           "recall_at_100.ridge": 0.94,
-          "recall_at_100.shuffled_control": 0.011666666666666667,
-          "delta_vs_old_native": -0.13238176567461318,
-          "delta_vs_old_native_ci_low": -0.16865709605487794,
-          "delta_vs_old_native_ci_high": -0.09506605542816503,
-          "delta_vs_new_native": -0.15062106283193777,
-          "delta_vs_new_native_ci_low": -0.18553953328012152,
-          "delta_vs_new_native_ci_high": -0.11352081050786422,
+          "recall_at_100.shuffled_control": 0.013333333333333334,
+          "delta_vs_old_native": -0.08571775680111411,
+          "delta_vs_old_native_ci_low": -0.11465465396441576,
+          "delta_vs_old_native_ci_high": -0.05479131402315726,
+          "delta_vs_new_native": -0.1039570539584387,
+          "delta_vs_new_native_ci_low": -0.13202705411973634,
+          "delta_vs_new_native_ci_high": -0.07453523017501884,
           "ridge_alpha": 0.1,
-          "calib_val_cosine": 0.3834094958381342,
-          "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "calib_val_cosine": 0.8418440164424967,
+          "selected_variant": "scaled_procrustes",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.995,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 1.0,
           "calib_role": "doc",
           "calib_fraction_of_index": 0.19293845263360987,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/e5-large-to-bge-base-doc-scifact-index",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/e5-large-to-bge-base-doc-scifact-index",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
-        "mapped retrieval is significantly worse than old_native (delta -0.132)",
-        "adding add_mu_tgt improves retrieval on the test queries (0.636 vs 0.590); the calibration hold-out preferred this variant",
-        "ridge outperforms scaled Procrustes on this pair"
+        "mapped retrieval is significantly worse than old_native (delta -0.086)"
       ],
       "notes": "Per-query metrics: e5-large-to-bge-base-doc-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
@@ -1991,8 +1998,8 @@
       "id": "gemma2-2b-to-qwen2.5-1.5b-base",
       "track": "llm",
       "status": "verified_original",
-      "title": "google/gemma-2-2b L19 -> Qwen/Qwen2.5-1.5B L6 factual patch (base_to_base)",
-      "summary": "Held-out transfer accuracy 0.504 on 631 subject-disjoint test pairs (self-swap 0.444, shuffled 0.036, random-orthogonal 0.040, mean-key 0.033).",
+      "title": "google/gemma-2-2b L19 -> Qwen/Qwen2.5-1.5B L7 factual patch (base_to_base)",
+      "summary": "Held-out transfer accuracy 0.426 on 631 subject-disjoint test pairs (self-swap 0.466, shuffled 0.038, random-orthogonal 0.048, mean-key 0.027).",
       "direction": "donor_to_recipient_patch",
       "regime": "base_to_base",
       "donor": {
@@ -2012,7 +2019,7 @@
         "family": "qwen2.5",
         "variant": "base",
         "dim": 1536,
-        "layer": 6,
+        "layer": 7,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "raw",
@@ -2050,25 +2057,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            -1.90824758540559,
-            0.34779204804903896,
-            0.6016977683402069,
-            -1.9512747078825767,
-            0.25430987552187045,
-            -0.33925601445871695,
-            -0.9716722548341934,
-            1.7472004010364504
+            -0.530375206380525,
+            0.4473525868667825,
+            1.622961795749234,
+            -1.394601720427113,
+            -1.5191434779396369,
+            -0.32945058540266625,
+            0.8116535754523131,
+            -0.6647479161605233
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "33a7ec4ec62b1d12373432a5b757a0651063623b682c97461b90bcfd87a3446c",
+        "artifact_sha256": "2ae4bd316510d1fd357ea21227df9438bd4b450f47a6d6f48c17f33aaee0d0b8",
         "artifact_url": "gemma2-2b-to-qwen2.5-1.5b-base.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9869,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 985,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
@@ -2078,39 +2085,45 @@
         "n_eval": 631,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.5039619651347068,
+        "score": 0.42630744849445323,
         "ci_95": [
-          0.43876766091051805,
-          0.5531118796385116
+          0.34547691283113807,
+          0.48260164715072407
         ],
         "baselines": {
-          "self_swap": 0.4437400950871632,
-          "shuffled_control": 0.03645007923930269,
-          "random_orthogonal": 0.039619651347068144,
-          "mean_key": 0.03328050713153724,
-          "least_squares_scale": 0.42789223454833597,
+          "self_swap": 0.4659270998415214,
+          "shuffled_control": 0.03803486529318542,
+          "random_orthogonal": 0.04754358161648178,
+          "mean_key": 0.02694136291600634,
+          "least_squares_scale": 0.40253565768621236,
+          "fit_all_facts": 0.49128367670364503,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.2962962962962963,
-          "miss_recovery_k": 104,
-          "miss_recovery_n": 351,
-          "miss_recovery_shuffled_control": 0.03418803418803419,
-          "miss_recovery_mean_key": 0.017094017094017096,
-          "val_transfer_accuracy": 0.5378787878787878,
-          "n_val_pairs": 396,
+          "miss_recovery": 0.24355300859598855,
+          "miss_recovery_k": 85,
+          "miss_recovery_n": 349,
+          "miss_recovery_shuffled_control": 0.017191977077363897,
+          "miss_recovery_mean_key": 0.02005730659025788,
+          "val_transfer_accuracy": 0.5113924050632911,
+          "n_val_pairs": 395,
           "l_donor": 19,
-          "l_recip": 6,
+          "l_recip": 7,
           "n_layer_grid": 147,
           "layers_within_1se": 3,
           "selected_layer_on_grid_edge": false,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9869,
+          "val_self_swap_at_selected": 0.46835443037974683,
+          "val_self_swap_best": 0.4860759493670886,
+          "val_self_swap_best_layer": 9,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 80,
-          "self_swap_ci_low": 0.38657754846779235,
-          "self_swap_ci_high": 0.4885502413011155,
+          "self_swap_ci_low": 0.4,
+          "self_swap_ci_high": 0.5180738498033585,
           "n_target_clusters": 151,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -2118,8 +2131,8 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b --donor-revision c5ebcd40d208330abc697524c919956e692655cf --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --id gemma2-2b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/gemma2-2b-to-qwen2.5-1.5b-base",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b --donor-revision c5ebcd40d208330abc697524c919956e692655cf --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id gemma2-2b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/gemma2-2b-to-qwen2.5-1.5b-base",
+        "evaluator_commit": "d4c3bc10f0ed6ae3c26d8b62c1309bfed710a706"
       },
       "failure_modes": [],
       "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 3 of 147 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
@@ -2128,7 +2141,7 @@
         "author_url": null,
         "source_url": null,
         "verified_by": null,
-        "date": "2026-12-01"
+        "date": "2026-12-02"
       },
       "card_path": "gemma2-2b-to-qwen2.5-1.5b-base.card.json",
       "verification": {
@@ -2142,8 +2155,8 @@
       "id": "gemma2-2b-to-qwen2.5-1.5b-it",
       "track": "llm",
       "status": "verified_original",
-      "title": "google/gemma-2-2b-it L8 -> Qwen/Qwen2.5-1.5B-Instruct L6 factual patch (instruct_to_instruct_chat)",
-      "summary": "Held-out transfer accuracy 0.542 on 271 subject-disjoint test pairs (self-swap 0.561, shuffled 0.044, random-orthogonal 0.026, mean-key 0.037).",
+      "title": "google/gemma-2-2b-it L20 -> Qwen/Qwen2.5-1.5B-Instruct L7 factual patch (instruct_to_instruct_chat)",
+      "summary": "Held-out transfer accuracy 0.430 on 272 subject-disjoint test pairs (self-swap 0.588, shuffled 0.055, random-orthogonal 0.033, mean-key 0.026).",
       "direction": "donor_to_recipient_patch",
       "regime": "instruct_to_instruct_chat",
       "donor": {
@@ -2151,7 +2164,7 @@
         "family": "gemma",
         "variant": "instruct",
         "dim": 2304,
-        "layer": 8,
+        "layer": 20,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "chat",
@@ -2163,7 +2176,7 @@
         "family": "qwen2.5",
         "variant": "instruct",
         "dim": 1536,
-        "layer": 6,
+        "layer": 7,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "chat",
@@ -2201,67 +2214,73 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            0.9758423780951451,
-            0.5094060488438761,
-            0.34699475785732287,
-            0.4394335180891564,
-            -0.09410066034811901,
-            0.033500473552780886,
-            1.122376439094008,
-            0.9909029174397218
+            0.613750424373263,
+            -1.2811116453857647,
+            0.810910173152039,
+            -0.6989465305583525,
+            1.3613915379612855,
+            1.3253081246471419,
+            1.573274305308244,
+            0.08174657259693545
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "5e3d60d9142a35c62b5e60b3e16ad1af93595b47b956b58b82fa69cbb935701d",
+        "artifact_sha256": "db9abfa3327d6075fc59d80d281ae01fe455e46cb8abf59e815c30afb6a7090c",
         "artifact_url": "gemma2-2b-to-qwen2.5-1.5b-it.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9913,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 400,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
       "evaluation": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_eval": 271,
+        "n_eval": 272,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.5424354243542435,
+        "score": 0.43014705882352944,
         "ci_95": [
-          0.47867114168218783,
-          0.6092451631815516
+          0.33187724620319203,
+          0.5014934501802911
         ],
         "baselines": {
-          "self_swap": 0.5608856088560885,
-          "shuffled_control": 0.04428044280442804,
-          "random_orthogonal": 0.025830258302583026,
-          "mean_key": 0.03690036900369004,
-          "least_squares_scale": 0.5055350553505535,
+          "self_swap": 0.5882352941176471,
+          "shuffled_control": 0.05514705882352941,
+          "random_orthogonal": 0.03308823529411765,
+          "mean_key": 0.025735294117647058,
+          "least_squares_scale": 0.4227941176470588,
+          "fit_all_facts": 0.5772058823529411,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.41025641025641024,
-          "miss_recovery_k": 48,
-          "miss_recovery_n": 117,
-          "miss_recovery_shuffled_control": 0.008547008547008548,
-          "miss_recovery_mean_key": 0.0,
-          "val_transfer_accuracy": 0.60431654676259,
+          "miss_recovery": 0.2542372881355932,
+          "miss_recovery_k": 30,
+          "miss_recovery_n": 118,
+          "miss_recovery_shuffled_control": 0.00847457627118644,
+          "miss_recovery_mean_key": 0.01694915254237288,
+          "val_transfer_accuracy": 0.5611510791366906,
           "n_val_pairs": 139,
-          "l_donor": 8,
-          "l_recip": 6,
-          "n_layer_grid": 153,
-          "layers_within_1se": 9,
-          "selected_layer_on_grid_edge": false,
+          "l_donor": 20,
+          "l_recip": 7,
+          "n_layer_grid": 147,
+          "layers_within_1se": 6,
+          "selected_layer_on_grid_edge": true,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9913,
+          "val_self_swap_at_selected": 0.5683453237410072,
+          "val_self_swap_best": 0.5683453237410072,
+          "val_self_swap_best_layer": 7,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 0,
-          "self_swap_ci_low": 0.4999513618677043,
-          "self_swap_ci_high": 0.6146899334783568,
+          "self_swap_ci_low": 0.5151515151515151,
+          "self_swap_ci_high": 0.6441963302174802,
           "n_target_clusters": 83,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -2269,11 +2288,13 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b-it --donor-revision 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --id gemma2-2b-to-qwen2.5-1.5b-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/gemma2-2b-to-qwen2.5-1.5b-it",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b-it --donor-revision 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id gemma2-2b-to-qwen2.5-1.5b-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/gemma2-2b-to-qwen2.5-1.5b-it",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
-      "failure_modes": [],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 9 of 153 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "failure_modes": [
+        "selected layers sit on the edge of the searched range (donor_upper); a better layer may lie outside it"
+      ],
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 6 of 147 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
         "author": "Plato's Key Index (platoskey.dev)",
         "author_url": null,
@@ -2293,8 +2314,8 @@
       "id": "qwen2.5-1.5b-base-to-it",
       "track": "llm",
       "status": "verified_original",
-      "title": "Qwen/Qwen2.5-1.5B L20 -> Qwen/Qwen2.5-1.5B-Instruct L11 factual patch (base_to_instruct)",
-      "summary": "Held-out transfer accuracy 0.550 on 694 subject-disjoint test pairs (self-swap 0.569, shuffled 0.068, random-orthogonal 0.062, mean-key 0.095).",
+      "title": "Qwen/Qwen2.5-1.5B L11 -> Qwen/Qwen2.5-1.5B-Instruct L11 factual patch (base_to_instruct)",
+      "summary": "Held-out transfer accuracy 0.588 on 694 subject-disjoint test pairs (self-swap 0.571, shuffled 0.062, random-orthogonal 0.086, mean-key 0.104).",
       "direction": "donor_to_recipient_patch",
       "regime": "base_to_instruct",
       "donor": {
@@ -2302,7 +2323,7 @@
         "family": "qwen2.5",
         "variant": "base",
         "dim": 1536,
-        "layer": 20,
+        "layer": 11,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "raw",
@@ -2352,25 +2373,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            0.05864486809840819,
-            1.4061632549596115,
-            -1.15172907489717,
-            1.150950125024007,
-            -1.1325128169414915,
-            -0.09694633548679132,
-            1.559620928276494,
-            0.09554174024638112
+            0.6112668995280279,
+            0.14708580394724113,
+            0.3679810139436239,
+            0.2933225510847697,
+            0.29480824118002086,
+            0.2520070483541712,
+            -1.2609947126791412,
+            -1.5226739496866588
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "0e023704457102591da26b3f2364c2679aae5f3cc78c5ba5703260f8a95d9352",
+        "artifact_sha256": "49a6fd585ebad3cb5323cb1ddafddb468911cb25b30c8a40d979289609cf376c",
         "artifact_url": "qwen2.5-1.5b-base-to-it.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9869,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 1090,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
@@ -2380,39 +2401,45 @@
         "n_eval": 694,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.5504322766570605,
+        "score": 0.5878962536023055,
         "ci_95": [
-          0.5006290322580644,
-          0.5918408163265306
+          0.5350777885817475,
+          0.6311386043897568
         ],
         "baselines": {
-          "self_swap": 0.569164265129683,
-          "shuffled_control": 0.06772334293948126,
-          "random_orthogonal": 0.06195965417867435,
-          "mean_key": 0.09510086455331412,
-          "least_squares_scale": 0.553314121037464,
+          "self_swap": 0.5706051873198847,
+          "shuffled_control": 0.06195965417867435,
+          "random_orthogonal": 0.08645533141210375,
+          "mean_key": 0.1037463976945245,
+          "least_squares_scale": 0.5864553314121037,
+          "fit_all_facts": 0.5835734870317003,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.2840909090909091,
-          "miss_recovery_k": 25,
+          "miss_recovery": 0.3409090909090909,
+          "miss_recovery_k": 30,
           "miss_recovery_n": 88,
-          "miss_recovery_shuffled_control": 0.022727272727272728,
+          "miss_recovery_shuffled_control": 0.056818181818181816,
           "miss_recovery_mean_key": 0.045454545454545456,
-          "val_transfer_accuracy": 0.6425,
+          "val_transfer_accuracy": 0.6325,
           "n_val_pairs": 400,
-          "l_donor": 20,
+          "l_donor": 11,
           "l_recip": 11,
-          "n_layer_grid": 168,
-          "layers_within_1se": 34,
+          "n_layer_grid": 162,
+          "layers_within_1se": 28,
           "selected_layer_on_grid_edge": false,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9869,
+          "val_self_swap_at_selected": 0.6025,
+          "val_self_swap_best": 0.61,
+          "val_self_swap_best_layer": 10,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 80,
-          "self_swap_ci_low": 0.5223641458103527,
-          "self_swap_ci_high": 0.6121687458683961,
+          "self_swap_ci_low": 0.5228565791182553,
+          "self_swap_ci_high": 0.614961965973207,
           "n_target_clusters": 166,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -2420,11 +2447,11 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime base_to_instruct --max-facts 0 --max-val-pairs 400 --batch-size 128 --id qwen2.5-1.5b-base-to-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen2.5-1.5b-base-to-it",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime base_to_instruct --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-base-to-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-base-to-it",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 34 of 168 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 28 of 162 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
         "author": "Plato's Key Index (platoskey.dev)",
         "author_url": null,
@@ -2444,8 +2471,8 @@
       "id": "qwen2.5-1.5b-to-0.5b-base",
       "track": "llm",
       "status": "verified_original",
-      "title": "Qwen/Qwen2.5-1.5B L10 -> Qwen/Qwen2.5-0.5B L7 factual patch (base_to_base)",
-      "summary": "Held-out transfer accuracy 0.402 on 425 subject-disjoint test pairs (self-swap 0.416, shuffled 0.052, random-orthogonal 0.035, mean-key 0.059).",
+      "title": "Qwen/Qwen2.5-1.5B L11 -> Qwen/Qwen2.5-0.5B L6 factual patch (base_to_base)",
+      "summary": "Held-out transfer accuracy 0.384 on 425 subject-disjoint test pairs (self-swap 0.412, shuffled 0.064, random-orthogonal 0.066, mean-key 0.073).",
       "direction": "donor_to_recipient_patch",
       "regime": "base_to_base",
       "donor": {
@@ -2453,7 +2480,7 @@
         "family": "qwen2.5",
         "variant": "base",
         "dim": 1536,
-        "layer": 10,
+        "layer": 11,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "raw",
@@ -2465,7 +2492,7 @@
         "family": "qwen2.5",
         "variant": "base",
         "dim": 896,
-        "layer": 7,
+        "layer": 6,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "raw",
@@ -2503,25 +2530,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            0.017632063204077383,
-            -0.11567306102876018,
-            0.49981345987234016,
-            -0.6283799934539441,
-            0.2658518813336559,
-            -0.04376820753836763,
-            -0.14607762473780495,
-            -0.07545807651700709
+            0.3410194282310825,
+            0.49096073758409603,
+            1.2125011903537668,
+            -0.07046042939789551,
+            0.025494401386128622,
+            -0.20102722552072844,
+            -0.1743366615651459,
+            -0.17343869541260448
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "efc0af85c0f79fc761d1712f557cc1796b2c0d8d264c152207b9828386ec3e2e",
+        "artifact_sha256": "4ab053ff126c2a3b46e76a271edd3452a9fe82a6d0d6ed82b2a5b3be66248d29",
         "artifact_url": "qwen2.5-1.5b-to-0.5b-base.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9869,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 665,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
@@ -2531,39 +2558,45 @@
         "n_eval": 425,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.4023529411764706,
+        "score": 0.3835294117647059,
         "ci_95": [
-          0.3167475364464893,
-          0.4823452801615345
+          0.27346930430357663,
+          0.48099728260869556
         ],
         "baselines": {
-          "self_swap": 0.4164705882352941,
-          "shuffled_control": 0.05176470588235294,
-          "random_orthogonal": 0.03529411764705882,
-          "mean_key": 0.058823529411764705,
-          "least_squares_scale": 0.3341176470588235,
+          "self_swap": 0.4117647058823529,
+          "shuffled_control": 0.06352941176470588,
+          "random_orthogonal": 0.06588235294117648,
+          "mean_key": 0.07294117647058823,
+          "least_squares_scale": 0.36,
+          "fit_all_facts": 0.40705882352941175,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.21597633136094674,
-          "miss_recovery_k": 73,
+          "miss_recovery": 0.1893491124260355,
+          "miss_recovery_k": 64,
           "miss_recovery_n": 338,
-          "miss_recovery_shuffled_control": 0.03254437869822485,
-          "miss_recovery_mean_key": 0.05029585798816568,
-          "val_transfer_accuracy": 0.48221343873517786,
+          "miss_recovery_shuffled_control": 0.047337278106508875,
+          "miss_recovery_mean_key": 0.05917159763313609,
+          "val_transfer_accuracy": 0.4505928853754941,
           "n_val_pairs": 253,
-          "l_donor": 10,
-          "l_recip": 7,
+          "l_donor": 11,
+          "l_recip": 6,
           "n_layer_grid": 138,
-          "layers_within_1se": 16,
+          "layers_within_1se": 13,
           "selected_layer_on_grid_edge": false,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9869,
+          "val_self_swap_at_selected": 0.4426877470355731,
+          "val_self_swap_best": 0.4624505928853755,
+          "val_self_swap_best_layer": 7,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 81,
-          "self_swap_ci_low": 0.3172874579124579,
-          "self_swap_ci_high": 0.5079746856196612,
+          "self_swap_ci_low": 0.31978181516509047,
+          "self_swap_ci_high": 0.4969704962676462,
           "n_target_clusters": 102,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -2571,11 +2604,11 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-0.5B --recipient-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --id qwen2.5-1.5b-to-0.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen2.5-1.5b-to-0.5b-base",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-0.5B --recipient-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-base",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 16 of 138 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 13 of 138 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
         "author": "Plato's Key Index (platoskey.dev)",
         "author_url": null,
@@ -2595,8 +2628,8 @@
       "id": "qwen2.5-1.5b-to-0.5b-it-chat",
       "track": "llm",
       "status": "verified_original",
-      "title": "Qwen/Qwen2.5-1.5B-Instruct L8 -> Qwen/Qwen2.5-0.5B-Instruct L11 factual patch (instruct_to_instruct_chat)",
-      "summary": "Held-out transfer accuracy 0.421 on 693 subject-disjoint test pairs (self-swap 0.439, shuffled 0.046, random-orthogonal 0.043, mean-key 0.036).",
+      "title": "Qwen/Qwen2.5-1.5B-Instruct L8 -> Qwen/Qwen2.5-0.5B-Instruct L8 factual patch (instruct_to_instruct_chat)",
+      "summary": "Held-out transfer accuracy 0.432 on 694 subject-disjoint test pairs (self-swap 0.465, shuffled 0.065, random-orthogonal 0.048, mean-key 0.062).",
       "direction": "donor_to_recipient_patch",
       "regime": "instruct_to_instruct_chat",
       "donor": {
@@ -2616,7 +2649,7 @@
         "family": "qwen2.5",
         "variant": "instruct",
         "dim": 896,
-        "layer": 11,
+        "layer": 8,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "chat",
@@ -2654,67 +2687,73 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            0.11521620873355849,
-            -0.39079849218985563,
-            0.38167365053231017,
-            -0.06035202800151265,
-            0.21369750601678977,
-            -0.09239012458906318,
-            -0.24040109221110983,
-            -0.37954871832241827
+            0.13896945792205612,
+            0.0480408592701692,
+            0.4371509930318599,
+            -0.15743746215672294,
+            -0.15192041385254873,
+            -0.40952539624361406,
+            -0.11380255412602108,
+            0.40535291947661145
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "5edbcd8da85c4287853ee4b320b53a91e3052a6087eeb9346feeb0e1d3c24aba",
+        "artifact_sha256": "d217c694dc29416688d575392779b52289922693768cf0279a1d00094ae87aac",
         "artifact_url": "qwen2.5-1.5b-to-0.5b-it-chat.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9913,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 1134,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
       "evaluation": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_eval": 693,
+        "n_eval": 694,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.4213564213564214,
+        "score": 0.4322766570605187,
         "ci_95": [
-          0.3259827938174395,
-          0.5017127143117772
+          0.34699230312453255,
+          0.5039967705167173
         ],
         "baselines": {
-          "self_swap": 0.43867243867243866,
-          "shuffled_control": 0.046176046176046176,
-          "random_orthogonal": 0.04329004329004329,
-          "mean_key": 0.03607503607503607,
-          "least_squares_scale": 0.3694083694083694,
+          "self_swap": 0.4654178674351585,
+          "shuffled_control": 0.06484149855907781,
+          "random_orthogonal": 0.04755043227665706,
+          "mean_key": 0.06195965417867435,
+          "least_squares_scale": 0.40634005763688763,
+          "fit_all_facts": 0.43804034582132567,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.19852941176470587,
-          "miss_recovery_k": 108,
-          "miss_recovery_n": 544,
-          "miss_recovery_shuffled_control": 0.022058823529411766,
-          "miss_recovery_mean_key": 0.009191176470588236,
-          "val_transfer_accuracy": 0.4575,
+          "miss_recovery": 0.22181146025878004,
+          "miss_recovery_k": 120,
+          "miss_recovery_n": 541,
+          "miss_recovery_shuffled_control": 0.027726432532347505,
+          "miss_recovery_mean_key": 0.02033271719038817,
+          "val_transfer_accuracy": 0.445,
           "n_val_pairs": 400,
           "l_donor": 8,
-          "l_recip": 11,
+          "l_recip": 8,
           "n_layer_grid": 141,
-          "layers_within_1se": 19,
+          "layers_within_1se": 18,
           "selected_layer_on_grid_edge": false,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9913,
+          "val_self_swap_at_selected": 0.445,
+          "val_self_swap_best": 0.445,
+          "val_self_swap_best_layer": 8,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 0,
-          "self_swap_ci_low": 0.364174368878466,
-          "self_swap_ci_high": 0.5041924011337562,
+          "self_swap_ci_low": 0.38719420212765954,
+          "self_swap_ci_high": 0.5346561523159987,
           "n_target_clusters": 157,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -2722,11 +2761,11 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --id qwen2.5-1.5b-to-0.5b-it-chat --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen2.5-1.5b-to-0.5b-it-chat",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-chat --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-chat",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 19 of 141 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 18 of 141 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
         "author": "Plato's Key Index (platoskey.dev)",
         "author_url": null,
@@ -2747,7 +2786,7 @@
       "track": "llm",
       "status": "verified_original",
       "title": "Qwen/Qwen2.5-1.5B-Instruct L8 -> Qwen/Qwen2.5-0.5B-Instruct L3 factual patch (instruct_to_instruct_raw)",
-      "summary": "Held-out transfer accuracy 0.455 on 411 subject-disjoint test pairs (self-swap 0.326, shuffled 0.039, random-orthogonal 0.036, mean-key 0.056).",
+      "summary": "Held-out transfer accuracy 0.354 on 412 subject-disjoint test pairs (self-swap 0.328, shuffled 0.073, random-orthogonal 0.034, mean-key 0.058).",
       "direction": "donor_to_recipient_patch",
       "regime": "instruct_to_instruct_raw",
       "donor": {
@@ -2805,67 +2844,73 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            -0.03132531906868409,
-            0.27251738792502395,
-            0.3261534373966036,
-            -0.12336734905577684,
-            -0.06706069282519547,
-            -0.166915486192512,
-            0.0037642673449950967,
-            -0.12387788435821748
+            0.022798754392495825,
+            -0.08951257185244516,
+            0.1074028632664221,
+            0.19475301365966025,
+            -0.12462987641895767,
+            -0.3431681855194562,
+            -0.12507396771852475,
+            0.19817947812773312
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "ba9b840c0c69e1d55cb7d2d0df37441bb32418a5344a83f22d215b484bb7ae18",
+        "artifact_sha256": "a5185be9b51d2743510ab4ac85d34405002abdcadfaf7fc2d4a30655c49ebf7d",
         "artifact_url": "qwen2.5-1.5b-to-0.5b-it-raw.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9869,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 663,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
       "evaluation": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_eval": 411,
+        "n_eval": 412,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.45498783454987834,
+        "score": 0.35436893203883496,
         "ci_95": [
-          0.3686432945688482,
-          0.5276247250839216
+          0.25793688746031435,
+          0.442073973042362
         ],
         "baselines": {
-          "self_swap": 0.3260340632603406,
-          "shuffled_control": 0.038929440389294405,
-          "random_orthogonal": 0.0364963503649635,
-          "mean_key": 0.05596107055961071,
-          "least_squares_scale": 0.41119221411192214,
+          "self_swap": 0.3276699029126214,
+          "shuffled_control": 0.07281553398058252,
+          "random_orthogonal": 0.03398058252427184,
+          "mean_key": 0.05825242718446602,
+          "least_squares_scale": 0.33737864077669905,
+          "fit_all_facts": 0.4538834951456311,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.2519480519480519,
-          "miss_recovery_k": 97,
-          "miss_recovery_n": 385,
-          "miss_recovery_shuffled_control": 0.015584415584415584,
-          "miss_recovery_mean_key": 0.02077922077922078,
-          "val_transfer_accuracy": 0.5,
+          "miss_recovery": 0.20572916666666666,
+          "miss_recovery_k": 79,
+          "miss_recovery_n": 384,
+          "miss_recovery_shuffled_control": 0.036458333333333336,
+          "miss_recovery_mean_key": 0.0234375,
+          "val_transfer_accuracy": 0.432,
           "n_val_pairs": 250,
           "l_donor": 8,
           "l_recip": 3,
-          "n_layer_grid": 141,
-          "layers_within_1se": 1,
+          "n_layer_grid": 138,
+          "layers_within_1se": 3,
           "selected_layer_on_grid_edge": false,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9869,
+          "val_self_swap_at_selected": 0.38,
+          "val_self_swap_best": 0.428,
+          "val_self_swap_best_layer": 5,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 82,
-          "self_swap_ci_low": 0.2685326868426118,
-          "self_swap_ci_high": 0.3796421286297096,
+          "self_swap_ci_low": 0.2666542288557214,
+          "self_swap_ci_high": 0.38257384987893456,
           "n_target_clusters": 93,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -2873,11 +2918,11 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_raw --max-facts 0 --max-val-pairs 400 --batch-size 128 --id qwen2.5-1.5b-to-0.5b-it-raw --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen2.5-1.5b-to-0.5b-it-raw",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_raw --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-raw --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-raw",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 1 of 141 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 3 of 138 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
         "author": "Plato's Key Index (platoskey.dev)",
         "author_url": null,
@@ -2971,7 +3016,7 @@
         "dataset_id": "fancyzhx/ag_news",
         "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
         "n_samples": 4500,
-        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -3009,19 +3054,20 @@
           "ridge_alpha": 1.0,
           "calib_val_cosine": 0.2979054531095279,
           "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.9781778697840167,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.9861575757575758,
           "calib_role": "query",
           "calib_fraction_of_index": null,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "f695d9ccc2c4c98b76ffd59bacbada9dd7f8d61581183bfd0516b0f6d4aedbfc"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen3-0.6b-to-e5-large-query-scifact",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen3-0.6b-to-e5-large-query-scifact",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
         "mapped retrieval is significantly worse than old_native (delta -0.273)"
@@ -3047,7 +3093,7 @@
       "track": "embeddings",
       "status": "verified_original",
       "title": "Qwen/Qwen3-Embedding-0.6B -> intfloat/e5-large-v2 (query_to_old_index, scifact)",
-      "summary": "nDCG@10 0.5619 vs old_native 0.7222 / new_native 0.6994 on mteb/scifact (300 queries).",
+      "summary": "nDCG@10 0.5787 vs old_native 0.7222 / new_native 0.6994 on mteb/scifact (300 queries).",
       "direction": "query_to_old_index",
       "regime": "in_domain_index_sample",
       "donor": {
@@ -3078,7 +3124,6 @@
           "center_src",
           "matmul_W",
           "scale",
-          "add_mu_tgt",
           "l2_normalize_out"
         ],
         "matrix_orientation": "row_vector_xW",
@@ -3088,7 +3133,6 @@
         "tensor_names": {
           "W": "W",
           "mu_src": "mu_src",
-          "mu_tgt": "mu_tgt",
           "scale": "scale"
         },
         "fixture": {
@@ -3104,25 +3148,25 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            -0.007638982611939572,
-            -0.06213933606558043,
-            0.038190461347739575,
-            0.0007731718445618154,
-            -0.04418022946860011,
-            0.042906607322524826,
-            -0.03940273609441647,
-            -0.031360141710503095
+            -0.013243991846910263,
+            -0.054044658340439464,
+            0.027311394400582716,
+            0.04140972240177297,
+            -0.0170547123456348,
+            0.042162721665942274,
+            0.0050087919065222,
+            -0.017981182772623793
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "6651514f7f6cb9d4b36388b5121849ab70e50c061e1b60b04c32c37362b4c197",
+        "artifact_sha256": "b840a1e461a1399655348eb7d1371c6e852921f97146ede9c2056edd264b522c",
         "artifact_url": "qwen3-0.6b-to-e5-large-query-scifact-index.safetensors"
       },
       "calibration": {
         "dataset_id": "mteb/scifact:corpus-sample",
         "dataset_hash": "dba75f2f7f022cdc3a31a2e836a687deaee62f8b0effb97df69b01ba91cf50d0",
         "n_samples": 900,
-        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+        "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha)",
         "leak_filtered": true,
         "outlier_filtered": false
       },
@@ -3132,15 +3176,15 @@
         "n_eval": 300,
         "primary_metric": "ndcg_at_10",
         "primary_metric_label": "nDCG@10 (BEIR test qrels)",
-        "score": 0.5619352741038942,
+        "score": 0.5787299346240031,
         "ci_95": [
-          0.5181699151924966,
-          0.6097681617593846
+          0.5336507284909188,
+          0.6247901244916343
         ],
         "baselines": {
           "old_native": 0.7221519907613544,
           "new_native": 0.6993902530446886,
-          "scaled_procrustes_no_mu_tgt": 0.5787299346240031,
+          "scaled_procrustes": 0.5619352741038942,
           "ridge": 0.5163257346988788,
           "shuffled_control": 0.0
         },
@@ -3150,33 +3194,33 @@
           "recall_at_100.scaled_procrustes": 0.9093333333333333,
           "recall_at_100.scaled_procrustes_no_mu_tgt": 0.9233333333333333,
           "recall_at_100.ridge": 0.8970000000000001,
-          "recall_at_100.shuffled_control": 0.02666666666666667,
-          "delta_vs_old_native": -0.16021671665746012,
-          "delta_vs_old_native_ci_low": -0.1939298548480268,
-          "delta_vs_old_native_ci_high": -0.12362377384532407,
-          "delta_vs_new_native": -0.1374549789407944,
-          "delta_vs_new_native_ci_low": -0.17347682785090252,
-          "delta_vs_new_native_ci_high": -0.10206015737291065,
+          "recall_at_100.shuffled_control": 0.013333333333333334,
+          "delta_vs_old_native": -0.14342205613735126,
+          "delta_vs_old_native_ci_low": -0.17922613113055597,
+          "delta_vs_old_native_ci_high": -0.10715702769549779,
+          "delta_vs_new_native": -0.12066031842068557,
+          "delta_vs_new_native_ci_low": -0.15929383458736118,
+          "delta_vs_new_native_ci_high": -0.08295016959777744,
           "ridge_alpha": 1.0,
-          "calib_val_cosine": 0.9047976365784445,
-          "selected_variant": "scaled_procrustes",
+          "calib_val_cosine": 0.2625328494491056,
+          "selected_variant": "scaled_procrustes_no_mu_tgt",
+          "variant_rule": "by_direction",
           "holdout_mrr.scaled_procrustes": 0.985,
           "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.965,
           "calib_role": "doc",
           "calib_fraction_of_index": 0.19293845263360987,
           "n_calib_overlap_removed": 0,
           "n_docs": 5183,
-          "protocol.harness": "platoskey.embeddings_beir/2",
+          "protocol.harness": "platoskey.embeddings_beir/3",
           "protocol.dataset": "scifact",
           "protocol.seed": 0,
           "protocol.prompts_sha256": "f695d9ccc2c4c98b76ffd59bacbada9dd7f8d61581183bfd0516b0f6d4aedbfc"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen3-0.6b-to-e5-large-query-scifact-index",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen3-0.6b-to-e5-large-query-scifact-index",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
-        "mapped retrieval is significantly worse than old_native (delta -0.160)",
-        "dropping add_mu_tgt improves retrieval on the test queries (0.579 vs 0.562); the calibration hold-out preferred this variant"
+        "mapped retrieval is significantly worse than old_native (delta -0.143)"
       ],
       "notes": "Per-query metrics: qwen3-0.6b-to-e5-large-query-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
@@ -3198,8 +3242,8 @@
       "id": "smollm2-1.7b-to-qwen2.5-1.5b-base",
       "track": "llm",
       "status": "verified_original",
-      "title": "HuggingFaceTB/SmolLM2-1.7B L17 -> Qwen/Qwen2.5-1.5B L7 factual patch (base_to_base)",
-      "summary": "Held-out transfer accuracy 0.445 on 519 subject-disjoint test pairs (self-swap 0.484, shuffled 0.025, random-orthogonal 0.039, mean-key 0.012).",
+      "title": "HuggingFaceTB/SmolLM2-1.7B L16 -> Qwen/Qwen2.5-1.5B L6 factual patch (base_to_base)",
+      "summary": "Held-out transfer accuracy 0.394 on 518 subject-disjoint test pairs (self-swap 0.469, shuffled 0.035, random-orthogonal 0.025, mean-key 0.015).",
       "direction": "donor_to_recipient_patch",
       "regime": "base_to_base",
       "donor": {
@@ -3207,7 +3251,7 @@
         "family": "smollm2",
         "variant": "base",
         "dim": 2048,
-        "layer": 17,
+        "layer": 16,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "raw",
@@ -3219,7 +3263,7 @@
         "family": "qwen2.5",
         "variant": "base",
         "dim": 1536,
-        "layer": 7,
+        "layer": 6,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "raw",
@@ -3257,67 +3301,73 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            -2.459766148377856,
-            1.1252718785157563,
-            -2.069423642678502,
-            1.469325792256016,
-            -0.4510156270731162,
-            0.07069996509226442,
-            0.1999824185553436,
-            -1.3400663884307948
+            -0.15987001792926525,
+            1.292007189088226,
+            0.9097648335381459,
+            0.6261893150570548,
+            2.127822123439471,
+            -0.5145007217147315,
+            1.5240240989948752,
+            0.2901267092360147
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "b1189bfb4b0bf0663aeea032a2112f3798b4130d30fb716a7e5e4fc10d24cfa1",
+        "artifact_sha256": "0bff70214e330318bd1a15e6af2f7a0f1c9d293a81405e74b1fa9c057a1a901c",
         "artifact_url": "smollm2-1.7b-to-qwen2.5-1.5b-base.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9844,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 832,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
       "evaluation": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_eval": 519,
+        "n_eval": 518,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.44508670520231214,
+        "score": 0.3938223938223938,
         "ci_95": [
-          0.37173884589119055,
-          0.5
+          0.2954366028708134,
+          0.4705903915818527
         ],
         "baselines": {
-          "self_swap": 0.4836223506743738,
-          "shuffled_control": 0.025048169556840076,
-          "random_orthogonal": 0.038535645472061654,
-          "mean_key": 0.011560693641618497,
-          "least_squares_scale": 0.36608863198458574,
+          "self_swap": 0.4691119691119691,
+          "shuffled_control": 0.03474903474903475,
+          "random_orthogonal": 0.025096525096525095,
+          "mean_key": 0.015444015444015444,
+          "least_squares_scale": 0.36486486486486486,
+          "fit_all_facts": 0.44787644787644787,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.2634730538922156,
+          "miss_recovery": 0.2619047619047619,
           "miss_recovery_k": 44,
-          "miss_recovery_n": 167,
-          "miss_recovery_shuffled_control": 0.05389221556886228,
-          "miss_recovery_mean_key": 0.041916167664670656,
-          "val_transfer_accuracy": 0.5375722543352601,
-          "n_val_pairs": 346,
-          "l_donor": 17,
-          "l_recip": 7,
-          "n_layer_grid": 138,
-          "layers_within_1se": 4,
+          "miss_recovery_n": 168,
+          "miss_recovery_shuffled_control": 0.05952380952380952,
+          "miss_recovery_mean_key": 0.05357142857142857,
+          "val_transfer_accuracy": 0.4331395348837209,
+          "n_val_pairs": 344,
+          "l_donor": 16,
+          "l_recip": 6,
+          "n_layer_grid": 135,
+          "layers_within_1se": 16,
           "selected_layer_on_grid_edge": false,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9844,
+          "val_self_swap_at_selected": 0.49709302325581395,
+          "val_self_swap_best": 0.5232558139534884,
+          "val_self_swap_best_layer": 9,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 149,
-          "self_swap_ci_low": 0.4088145856931254,
-          "self_swap_ci_high": 0.5400888670608076,
-          "n_target_clusters": 135,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "self_swap_ci_low": 0.407233878234007,
+          "self_swap_ci_high": 0.5207805735930736,
+          "n_target_clusters": 134,
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -3325,17 +3375,17 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B --donor-revision effd688a12921b4cc83e3312b6feb579f70f9c71 --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --id smollm2-1.7b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/smollm2-1.7b-to-qwen2.5-1.5b-base",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B --donor-revision effd688a12921b4cc83e3312b6feb579f70f9c71 --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id smollm2-1.7b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/smollm2-1.7b-to-qwen2.5-1.5b-base",
+        "evaluator_commit": "d4c3bc10f0ed6ae3c26d8b62c1309bfed710a706"
       },
       "failure_modes": [],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 4 of 138 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 16 of 135 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
         "author": "Plato's Key Index (platoskey.dev)",
         "author_url": null,
         "source_url": null,
         "verified_by": null,
-        "date": "2026-12-01"
+        "date": "2026-12-02"
       },
       "card_path": "smollm2-1.7b-to-qwen2.5-1.5b-base.card.json",
       "verification": {
@@ -3349,8 +3399,8 @@
       "id": "smollm2-1.7b-to-qwen2.5-1.5b-it",
       "track": "llm",
       "status": "verified_original",
-      "title": "HuggingFaceTB/SmolLM2-1.7B-Instruct L18 -> Qwen/Qwen2.5-1.5B-Instruct L11 factual patch (instruct_to_instruct_chat)",
-      "summary": "Held-out transfer accuracy 0.469 on 825 subject-disjoint test pairs (self-swap 0.556, shuffled 0.053, random-orthogonal 0.064, mean-key 0.087).",
+      "title": "HuggingFaceTB/SmolLM2-1.7B-Instruct L17 -> Qwen/Qwen2.5-1.5B-Instruct L12 factual patch (instruct_to_instruct_chat)",
+      "summary": "Held-out transfer accuracy 0.461 on 823 subject-disjoint test pairs (self-swap 0.555, shuffled 0.053, random-orthogonal 0.064, mean-key 0.081).",
       "direction": "donor_to_recipient_patch",
       "regime": "instruct_to_instruct_chat",
       "donor": {
@@ -3358,7 +3408,7 @@
         "family": "smollm2",
         "variant": "instruct",
         "dim": 2048,
-        "layer": 18,
+        "layer": 17,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "chat",
@@ -3370,7 +3420,7 @@
         "family": "qwen2.5",
         "variant": "instruct",
         "dim": 1536,
-        "layer": 11,
+        "layer": 12,
         "hook": "resid_post",
         "token_position": "subject_last_token",
         "prompt_template": "chat",
@@ -3408,67 +3458,73 @@
             -0.8125637422356964
           ],
           "expected_output_head": [
-            -3.6675321163066297,
-            0.47447779111614086,
-            0.6937158856160153,
-            -1.1215586375847204,
-            -1.0860913091325108,
-            -0.36632878292251403,
-            2.5581414316267956,
-            -0.9835629401402737
+            -2.1879265138820587,
+            2.7412607900457298,
+            0.7775451596891777,
+            -2.068743292827352,
+            -1.0873474528925602,
+            -0.052098867223153406,
+            1.3218775880460691,
+            -2.6919397685942794
           ],
           "atol": 0.0001
         },
-        "artifact_sha256": "915a1138c6df9209257b3eb2c5e8a3142aced54a5c5f8e96433e9a6ebeb5e66a",
+        "artifact_sha256": "542996bd0d842c1dcbb1d2c599c83ef46f0e7ebd6bd75eb89bb62cd581b6952b",
         "artifact_url": "smollm2-1.7b-to-qwen2.5-1.5b-it.safetensors"
       },
       "calibration": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_samples": 9913,
-        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+        "n_samples": 1295,
+        "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
         "leak_filtered": true,
         "outlier_filtered": true
       },
       "evaluation": {
         "dataset_id": "NeelNanda/counterfact-tracing",
         "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-        "n_eval": 825,
+        "n_eval": 823,
         "primary_metric": "transfer_accuracy",
         "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-        "score": 0.4690909090909091,
+        "score": 0.46051032806804376,
         "ci_95": [
-          0.3924670547336082,
-          0.5327124847407726
+          0.38554030305397174,
+          0.5212991152573881
         ],
         "baselines": {
-          "self_swap": 0.5563636363636364,
-          "shuffled_control": 0.05333333333333334,
-          "random_orthogonal": 0.06424242424242424,
-          "mean_key": 0.08727272727272728,
-          "least_squares_scale": 0.4254545454545455,
+          "self_swap": 0.5552855407047388,
+          "shuffled_control": 0.053462940461725394,
+          "random_orthogonal": 0.06439854191980558,
+          "mean_key": 0.08140947752126367,
+          "least_squares_scale": 0.45443499392466585,
+          "fit_all_facts": 0.4738760631834751,
           "unpatched": 0.0
         },
         "secondary_metrics": {
-          "miss_recovery": 0.3106060606060606,
-          "miss_recovery_k": 82,
-          "miss_recovery_n": 264,
-          "miss_recovery_shuffled_control": 0.041666666666666664,
-          "miss_recovery_mean_key": 0.05303030303030303,
-          "val_transfer_accuracy": 0.52,
+          "miss_recovery": 0.2781954887218045,
+          "miss_recovery_k": 74,
+          "miss_recovery_n": 266,
+          "miss_recovery_shuffled_control": 0.03383458646616541,
+          "miss_recovery_mean_key": 0.05263157894736842,
+          "val_transfer_accuracy": 0.495,
           "n_val_pairs": 400,
-          "l_donor": 18,
-          "l_recip": 11,
-          "n_layer_grid": 135,
-          "layers_within_1se": 11,
-          "selected_layer_on_grid_edge": true,
+          "l_donor": 17,
+          "l_recip": 12,
+          "n_layer_grid": 136,
+          "layers_within_1se": 13,
+          "selected_layer_on_grid_edge": false,
           "scale_mode": "norm_ratio",
+          "fit_facts": "jointly_known",
+          "n_train_all": 9913,
+          "val_self_swap_at_selected": 0.5825,
+          "val_self_swap_best": 0.59,
+          "val_self_swap_best_layer": 10,
           "n_leak_dropped": 1934,
           "n_outliers_dropped": 0,
-          "self_swap_ci_low": 0.5007227883497167,
-          "self_swap_ci_high": 0.5981136483865279,
+          "self_swap_ci_low": 0.5047966874564263,
+          "self_swap_ci_high": 0.594626102427162,
           "n_target_clusters": 191,
-          "protocol.harness": "platoskey.llm_factual/2",
+          "protocol.harness": "platoskey.llm_factual/3",
           "protocol.seed": 0,
           "protocol.max_facts": 0,
           "protocol.layer_min_frac": 0.0,
@@ -3476,13 +3532,11 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B-Instruct --donor-revision 31b70e2e869a7173562077fd711b654946d38674 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --id smollm2-1.7b-to-qwen2.5-1.5b-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/smollm2-1.7b-to-qwen2.5-1.5b-it",
-        "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B-Instruct --donor-revision 31b70e2e869a7173562077fd711b654946d38674 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id smollm2-1.7b-to-qwen2.5-1.5b-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/smollm2-1.7b-to-qwen2.5-1.5b-it",
+        "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
-      "failure_modes": [
-        "selected layers sit on the edge of the searched range (donor_upper); a better layer may lie outside it"
-      ],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 11 of 135 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "failure_modes": [],
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 13 of 136 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
         "author": "Plato's Key Index (platoskey.dev)",
         "author_url": null,

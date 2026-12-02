@@ -25,8 +25,8 @@
       "recall_at_100": 0.8853333333333334
     },
     "shuffled_control": {
-      "ndcg_at_10": 0.0,
-      "recall_at_100": 0.018333333333333333
+      "ndcg_at_10": 0.0011873572903600739,
+      "recall_at_100": 0.023333333333333334
     }
   },
   "ndcg_ci_95": {
@@ -52,7 +52,7 @@
     ],
     "shuffled_control": [
       0.0,
-      0.0
+      0.003562071871080222
     ]
   },
   "deltas": {
@@ -87,14 +87,14 @@
       "ci_high": -0.14252071065742322
     },
     "shuffled_control_vs_old_native": {
-      "delta": -0.7221519907613544,
-      "ci_low": -0.7624707050701197,
-      "ci_high": -0.6759727295643616
+      "delta": -0.7209646334709944,
+      "ci_low": -0.7609716623011709,
+      "ci_high": -0.6740468968882861
     },
     "shuffled_control_vs_new_native": {
-      "delta": -0.740391287918679,
-      "ci_low": -0.7796574300550352,
-      "ci_high": -0.6992165078144542
+      "delta": -0.7392039306283189,
+      "ci_low": -0.7789158506898402,
+      "ci_high": -0.6976295286160886
     }
   },
   "ridge_val_cosine": {
@@ -110,22 +110,25 @@
     "scaled_procrustes": 0.9113240323627939,
     "scaled_procrustes_no_mu_tgt": 0.2758821443674425,
     "ridge": 0.9255394852372656,
-    "shuffled_control": 0.842173032622541
+    "shuffled_control": -0.004417611951993416
   },
   "n_calib": 1000,
   "calib_dataset": "mteb/scifact:corpus-sample",
-  "variant_selection": {
-    "criterion": "holdout_mrr",
-    "scaled_procrustes": {
-      "holdout_mrr": 0.99,
-      "holdout_cosine": 0.9113240323627939
-    },
-    "scaled_procrustes_no_mu_tgt": {
-      "holdout_mrr": 0.98,
-      "holdout_cosine": 0.2758821443674425
-    },
-    "selected": "scaled_procrustes"
+  "variant": {
+    "rule": "by_direction",
+    "selected": "scaled_procrustes_no_mu_tgt",
+    "holdout": {
+      "scaled_procrustes": {
+        "holdout_mrr": 0.99,
+        "holdout_cosine": 0.9113240323627939
+      },
+      "scaled_procrustes_no_mu_tgt": {
+        "holdout_mrr": 0.98,
+        "holdout_cosine": 0.2758821443674425
+      }
+    }
   },
+  "seed": 0,
   "learning_curve": [
     {
       "n": 100,

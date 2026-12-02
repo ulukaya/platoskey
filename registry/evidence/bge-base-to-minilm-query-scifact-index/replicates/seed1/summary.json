@@ -1,0 +1,206 @@
+{
+  "card_id": "bge-base-to-minilm-query-scifact-index--s1",
+  "direction": "query_to_old_index",
+  "dataset": "mteb/scifact",
+  "regime": "in_domain_index_sample",
+  "metrics": {
+    "old_native": {
+      "ndcg_at_10": 0.6450816521455776,
+      "recall_at_100": 0.925
+    },
+    "new_native": {
+      "ndcg_at_10": 0.740391287918679,
+      "recall_at_100": 0.9666666666666667
+    },
+    "scaled_procrustes": {
+      "ndcg_at_10": 0.5499423826291784,
+      "recall_at_100": 0.9393333333333334
+    },
+    "scaled_procrustes_no_mu_tgt": {
+      "ndcg_at_10": 0.5525257754298419,
+      "recall_at_100": 0.922
+    },
+    "ridge": {
+      "ndcg_at_10": 0.4643421160136645,
+      "recall_at_100": 0.906
+    },
+    "shuffled_control": {
+      "ndcg_at_10": 0.0010034333188799374,
+      "recall_at_100": 0.02
+    }
+  },
+  "ndcg_ci_95": {
+    "old_native": [
+      0.5977664274891993,
+      0.6886598704015555
+    ],
+    "new_native": [
+      0.6996495031782152,
+      0.7819548458818695
+    ],
+    "scaled_procrustes": [
+      0.5040278285994987,
+      0.5950406114087541
+    ],
+    "scaled_procrustes_no_mu_tgt": [
+      0.5094389445632966,
+      0.598125753402392
+    ],
+    "ridge": [
+      0.41664696649557914,
+      0.5095109334513069
+    ],
+    "shuffled_control": [
+      0.0,
+      0.0030102999566398118
+    ]
+  },
+  "deltas": {
+    "scaled_procrustes_vs_old_native": {
+      "delta": -0.09513926951639917,
+      "ci_low": -0.1328706065405637,
+      "ci_high": -0.05700632764491123
+    },
+    "scaled_procrustes_vs_new_native": {
+      "delta": -0.19044890528950054,
+      "ci_low": -0.22749746329427778,
+      "ci_high": -0.15443534492398867
+    },
+    "scaled_procrustes_no_mu_tgt_vs_old_native": {
+      "delta": -0.09255587671573573,
+      "ci_low": -0.12936586616834647,
+      "ci_high": -0.05610068786806756
+    },
+    "scaled_procrustes_no_mu_tgt_vs_new_native": {
+      "delta": -0.18786551248883718,
+      "ci_low": -0.2249521936105812,
+      "ci_high": -0.1524823614247568
+    },
+    "ridge_vs_old_native": {
+      "delta": -0.1807395361319131,
+      "ci_low": -0.22187470820854346,
+      "ci_high": -0.14220849335382937
+    },
+    "ridge_vs_new_native": {
+      "delta": -0.27604917190501455,
+      "ci_low": -0.3184406394236516,
+      "ci_high": -0.23607165615074258
+    },
+    "shuffled_control_vs_old_native": {
+      "delta": -0.6440782188266977,
+      "ci_low": -0.6877112561716315,
+      "ci_high": -0.5967618703567378
+    },
+    "shuffled_control_vs_new_native": {
+      "delta": -0.7393878545997989,
+      "ci_low": -0.7811819475522634,
+      "ci_high": -0.6980466365280521
+    }
+  },
+  "ridge_val_cosine": {
+    "0.001": 0.5624537140813652,
+    "0.01": 0.6643981681281491,
+    "0.1": 0.7346676331096821,
+    "1.0": 0.7436812214770311,
+    "10.0": 0.6322597335780189,
+    "100.0": 0.439258172241841
+  },
+  "ridge_alpha": 1.0,
+  "val_cosine": {
+    "scaled_procrustes": 0.6737316817191228,
+    "scaled_procrustes_no_mu_tgt": 0.5732067658960948,
+    "ridge": 0.7436812214770311,
+    "shuffled_control": 0.014125902039397186
+  },
+  "n_calib": 1000,
+  "calib_dataset": "mteb/scifact:corpus-sample",
+  "variant": {
+    "rule": "by_direction",
+    "selected": "scaled_procrustes_no_mu_tgt",
+    "holdout": {
+      "scaled_procrustes": {
+        "holdout_mrr": 1.0,
+        "holdout_cosine": 0.6737316817191228
+      },
+      "scaled_procrustes_no_mu_tgt": {
+        "holdout_mrr": 0.985,
+        "holdout_cosine": 0.5732067658960948
+      }
+    }
+  },
+  "seed": 1,
+  "learning_curve": [
+    {
+      "n": 100,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.6160311355311355,
+        "scaled_procrustes_no_mu_tgt": 0.6749563492063492
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.1981017545214211,
+        "scaled_procrustes_no_mu_tgt": 0.20914054604629195
+      }
+    },
+    {
+      "n": 250,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.905,
+        "scaled_procrustes_no_mu_tgt": 0.9183333333333334
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.39199884347867636,
+        "scaled_procrustes_no_mu_tgt": 0.39198232267596644
+      }
+    },
+    {
+      "n": 500,
+      "holdout_mrr": {
+        "scaled_procrustes": 0.965,
+        "scaled_procrustes_no_mu_tgt": 0.96
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.47502341982963825,
+        "scaled_procrustes_no_mu_tgt": 0.47536628974083917
+      }
+    },
+    {
+      "n": 900,
+      "holdout_mrr": {
+        "scaled_procrustes": 1.0,
+        "scaled_procrustes_no_mu_tgt": 0.985
+      },
+      "ndcg_at_10": {
+        "scaled_procrustes": 0.5499423826291784,
+        "scaled_procrustes_no_mu_tgt": 0.5525257754298419
+      }
+    }
+  ],
+  "revisions": {
+    "old": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "new": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+  },
+  "n_calib_overlap_removed": 0,
+  "prompts": {
+    "old": {
+      "query": {
+        "prompt_name": null,
+        "prefix": ""
+      },
+      "doc": {
+        "prompt_name": null,
+        "prefix": ""
+      }
+    },
+    "new": {
+      "query": {
+        "prompt_name": null,
+        "prefix": "Represent this sentence for searching relevant passages: "
+      },
+      "doc": {
+        "prompt_name": null,
+        "prefix": ""
+      }
+    }
+  },
+  "seconds": 2.8
+}

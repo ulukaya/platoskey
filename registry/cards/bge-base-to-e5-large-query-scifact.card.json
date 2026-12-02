@@ -76,7 +76,7 @@
     "dataset_id": "fancyzhx/ag_news",
     "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
     "n_samples": 4500,
-    "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+    "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
     "leak_filtered": true,
     "outlier_filtered": false
   },
@@ -114,19 +114,20 @@
       "ridge_alpha": 1.0,
       "calib_val_cosine": 0.32152886600288855,
       "selected_variant": "scaled_procrustes_no_mu_tgt",
+      "variant_rule": "by_direction",
       "holdout_mrr.scaled_procrustes": 0.9897311111111111,
       "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.997,
       "calib_role": "query",
       "calib_fraction_of_index": null,
       "n_calib_overlap_removed": 0,
       "n_docs": 5183,
-      "protocol.harness": "platoskey.embeddings_beir/2",
+      "protocol.harness": "platoskey.embeddings_beir/3",
       "protocol.dataset": "scifact",
       "protocol.seed": 0,
       "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-e5-large-query-scifact",
-    "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-scifact",
+    "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
   },
   "failure_modes": [
     "mapped retrieval is significantly worse than old_native (delta -0.199)"

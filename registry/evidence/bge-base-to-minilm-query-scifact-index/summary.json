@@ -114,18 +114,21 @@
   },
   "n_calib": 1000,
   "calib_dataset": "mteb/scifact:corpus-sample",
-  "variant_selection": {
-    "criterion": "holdout_mrr",
-    "scaled_procrustes": {
-      "holdout_mrr": 0.9825,
-      "holdout_cosine": 0.6682623375204396
-    },
-    "scaled_procrustes_no_mu_tgt": {
-      "holdout_mrr": 0.9833333333333333,
-      "holdout_cosine": 0.5701221324977299
-    },
-    "selected": "scaled_procrustes_no_mu_tgt"
+  "variant": {
+    "rule": "by_direction",
+    "selected": "scaled_procrustes_no_mu_tgt",
+    "holdout": {
+      "scaled_procrustes": {
+        "holdout_mrr": 0.9825,
+        "holdout_cosine": 0.6682623375204396
+      },
+      "scaled_procrustes_no_mu_tgt": {
+        "holdout_mrr": 0.9833333333333333,
+        "holdout_cosine": 0.5701221324977299
+      }
+    }
   },
+  "seed": 0,
   "learning_curve": [
     {
       "n": 100,
@@ -199,5 +202,5 @@
       }
     }
   },
-  "seconds": 2.7
+  "seconds": 2.8
 }

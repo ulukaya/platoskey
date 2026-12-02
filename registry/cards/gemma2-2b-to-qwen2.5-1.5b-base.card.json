@@ -3,8 +3,8 @@
   "id": "gemma2-2b-to-qwen2.5-1.5b-base",
   "track": "llm",
   "status": "verified_original",
-  "title": "google/gemma-2-2b L19 -> Qwen/Qwen2.5-1.5B L6 factual patch (base_to_base)",
-  "summary": "Held-out transfer accuracy 0.504 on 631 subject-disjoint test pairs (self-swap 0.444, shuffled 0.036, random-orthogonal 0.040, mean-key 0.033).",
+  "title": "google/gemma-2-2b L19 -> Qwen/Qwen2.5-1.5B L7 factual patch (base_to_base)",
+  "summary": "Held-out transfer accuracy 0.426 on 631 subject-disjoint test pairs (self-swap 0.466, shuffled 0.038, random-orthogonal 0.048, mean-key 0.027).",
   "direction": "donor_to_recipient_patch",
   "regime": "base_to_base",
   "donor": {
@@ -24,7 +24,7 @@
     "family": "qwen2.5",
     "variant": "base",
     "dim": 1536,
-    "layer": 6,
+    "layer": 7,
     "hook": "resid_post",
     "token_position": "subject_last_token",
     "prompt_template": "raw",
@@ -62,25 +62,25 @@
         -0.8125637422356964
       ],
       "expected_output_head": [
-        -1.90824758540559,
-        0.34779204804903896,
-        0.6016977683402069,
-        -1.9512747078825767,
-        0.25430987552187045,
-        -0.33925601445871695,
-        -0.9716722548341934,
-        1.7472004010364504
+        -0.530375206380525,
+        0.4473525868667825,
+        1.622961795749234,
+        -1.394601720427113,
+        -1.5191434779396369,
+        -0.32945058540266625,
+        0.8116535754523131,
+        -0.6647479161605233
       ],
       "atol": 0.0001
     },
-    "artifact_sha256": "33a7ec4ec62b1d12373432a5b757a0651063623b682c97461b90bcfd87a3446c",
+    "artifact_sha256": "2ae4bd316510d1fd357ea21227df9438bd4b450f47a6d6f48c17f33aaee0d0b8",
     "artifact_url": "gemma2-2b-to-qwen2.5-1.5b-base.safetensors"
   },
   "calibration": {
     "dataset_id": "NeelNanda/counterfact-tracing",
     "dataset_hash": "1a04601fd8f395a4303ad5391d0f04afbfd67ca99291130a3c20ae2410ceb2ab",
-    "n_samples": 9869,
-    "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); layers selected on val",
+    "n_samples": 985,
+    "split_strategy": "subject_disjoint_sha256(train=0.5,val=0.2,test=0.3); fit on train facts both models recall; layers selected on val",
     "leak_filtered": true,
     "outlier_filtered": true
   },
@@ -90,39 +90,45 @@
     "n_eval": 631,
     "primary_metric": "transfer_accuracy",
     "primary_metric_label": "Held-out patched transfer accuracy (greedy answer match)",
-    "score": 0.5039619651347068,
+    "score": 0.42630744849445323,
     "ci_95": [
-      0.43876766091051805,
-      0.5531118796385116
+      0.34547691283113807,
+      0.48260164715072407
     ],
     "baselines": {
-      "self_swap": 0.4437400950871632,
-      "shuffled_control": 0.03645007923930269,
-      "random_orthogonal": 0.039619651347068144,
-      "mean_key": 0.03328050713153724,
-      "least_squares_scale": 0.42789223454833597,
+      "self_swap": 0.4659270998415214,
+      "shuffled_control": 0.03803486529318542,
+      "random_orthogonal": 0.04754358161648178,
+      "mean_key": 0.02694136291600634,
+      "least_squares_scale": 0.40253565768621236,
+      "fit_all_facts": 0.49128367670364503,
       "unpatched": 0.0
     },
     "secondary_metrics": {
-      "miss_recovery": 0.2962962962962963,
-      "miss_recovery_k": 104,
-      "miss_recovery_n": 351,
-      "miss_recovery_shuffled_control": 0.03418803418803419,
-      "miss_recovery_mean_key": 0.017094017094017096,
-      "val_transfer_accuracy": 0.5378787878787878,
-      "n_val_pairs": 396,
+      "miss_recovery": 0.24355300859598855,
+      "miss_recovery_k": 85,
+      "miss_recovery_n": 349,
+      "miss_recovery_shuffled_control": 0.017191977077363897,
+      "miss_recovery_mean_key": 0.02005730659025788,
+      "val_transfer_accuracy": 0.5113924050632911,
+      "n_val_pairs": 395,
       "l_donor": 19,
-      "l_recip": 6,
+      "l_recip": 7,
       "n_layer_grid": 147,
       "layers_within_1se": 3,
       "selected_layer_on_grid_edge": false,
       "scale_mode": "norm_ratio",
+      "fit_facts": "jointly_known",
+      "n_train_all": 9869,
+      "val_self_swap_at_selected": 0.46835443037974683,
+      "val_self_swap_best": 0.4860759493670886,
+      "val_self_swap_best_layer": 9,
       "n_leak_dropped": 1934,
       "n_outliers_dropped": 80,
-      "self_swap_ci_low": 0.38657754846779235,
-      "self_swap_ci_high": 0.4885502413011155,
+      "self_swap_ci_low": 0.4,
+      "self_swap_ci_high": 0.5180738498033585,
       "n_target_clusters": 151,
-      "protocol.harness": "platoskey.llm_factual/2",
+      "protocol.harness": "platoskey.llm_factual/3",
       "protocol.seed": 0,
       "protocol.max_facts": 0,
       "protocol.layer_min_frac": 0.0,
@@ -130,8 +136,8 @@
       "protocol.outlier_ratio": 5.0,
       "protocol.outlier_k_mad": null
     },
-    "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b --donor-revision c5ebcd40d208330abc697524c919956e692655cf --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --id gemma2-2b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/gemma2-2b-to-qwen2.5-1.5b-base",
-    "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+    "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b --donor-revision c5ebcd40d208330abc697524c919956e692655cf --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id gemma2-2b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/gemma2-2b-to-qwen2.5-1.5b-base",
+    "evaluator_commit": "d4c3bc10f0ed6ae3c26d8b62c1309bfed710a706"
   },
   "failure_modes": [],
   "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 3 of 147 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
@@ -140,6 +146,6 @@
     "author_url": null,
     "source_url": null,
     "verified_by": null,
-    "date": "2026-12-01"
+    "date": "2026-12-02"
   }
 }

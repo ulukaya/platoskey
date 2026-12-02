@@ -77,7 +77,7 @@
     "dataset_id": "fancyzhx/ag_news",
     "dataset_hash": "c30206fa129a777eae1c4e63c4d81c32b316cdc223a44735f96bb63fb80566d9",
     "n_samples": 4500,
-    "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+    "split_strategy": "out_of_domain; 90/10 fit/val (val selects ridge alpha)",
     "leak_filtered": true,
     "outlier_filtered": false
   },
@@ -115,19 +115,20 @@
       "ridge_alpha": 1.0,
       "calib_val_cosine": 0.2979054531095279,
       "selected_variant": "scaled_procrustes_no_mu_tgt",
+      "variant_rule": "by_direction",
       "holdout_mrr.scaled_procrustes": 0.9781778697840167,
       "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.9861575757575758,
       "calib_role": "query",
       "calib_fraction_of_index": null,
       "n_calib_overlap_removed": 0,
       "n_docs": 5183,
-      "protocol.harness": "platoskey.embeddings_beir/2",
+      "protocol.harness": "platoskey.embeddings_beir/3",
       "protocol.dataset": "scifact",
       "protocol.seed": 0,
       "protocol.prompts_sha256": "f695d9ccc2c4c98b76ffd59bacbada9dd7f8d61581183bfd0516b0f6d4aedbfc"
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/qwen3-0.6b-to-e5-large-query-scifact",
-    "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen3-0.6b-to-e5-large-query-scifact",
+    "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
   },
   "failure_modes": [
     "mapped retrieval is significantly worse than old_native (delta -0.273)"

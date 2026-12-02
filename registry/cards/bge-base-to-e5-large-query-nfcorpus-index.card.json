@@ -4,7 +4,7 @@
   "track": "embeddings",
   "status": "verified_original",
   "title": "BAAI/bge-base-en-v1.5 -> intfloat/e5-large-v2 (query_to_old_index, nfcorpus)",
-  "summary": "nDCG@10 0.3186 vs old_native 0.3722 / new_native 0.3737 on mteb/nfcorpus (323 queries).",
+  "summary": "nDCG@10 0.2780 vs old_native 0.3722 / new_native 0.3737 on mteb/nfcorpus (323 queries).",
   "direction": "query_to_old_index",
   "regime": "in_domain_index_sample",
   "donor": {
@@ -34,7 +34,6 @@
       "center_src",
       "matmul_W",
       "scale",
-      "add_mu_tgt",
       "l2_normalize_out"
     ],
     "matrix_orientation": "row_vector_xW",
@@ -44,7 +43,6 @@
     "tensor_names": {
       "W": "W",
       "mu_src": "mu_src",
-      "mu_tgt": "mu_tgt",
       "scale": "scale"
     },
     "fixture": {
@@ -60,25 +58,25 @@
         -0.8125637422356964
       ],
       "expected_output_head": [
-        0.02034910143164866,
-        -0.05970356692799416,
-        -0.016445178317448676,
-        -0.014016199536561323,
-        -0.015375469310909065,
-        0.02767115583692911,
-        0.007188722558147784,
-        -0.024428458684406993
+        0.030790283185239426,
+        -0.02919299531976213,
+        -0.0482787506923035,
+        0.005344612659321215,
+        0.017845531249404276,
+        0.012351675809382564,
+        0.05484750643627137,
+        0.0024326895490247163
       ],
       "atol": 0.0001
     },
-    "artifact_sha256": "db3e43f5cc507e8ea136b3c38c6ea30aa3a20893cdea3082d5f9b2dceb1c1032",
+    "artifact_sha256": "1771e0cacd3955e8c220b7e53a97bd8a1b19162d4fba8caf91cf3cd2bd1a828e",
     "artifact_url": "bge-base-to-e5-large-query-nfcorpus-index.safetensors"
   },
   "calibration": {
     "dataset_id": "mteb/nfcorpus:corpus-sample",
     "dataset_hash": "b8d589884d77c3190967bcfa315840ef1d00697c7fb626ccbe2812f944545a3b",
     "n_samples": 900,
-    "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha and the target-mean variant)",
+    "split_strategy": "in_domain_index_sample; 90/10 fit/val (val selects ridge alpha)",
     "leak_filtered": true,
     "outlier_filtered": false
   },
@@ -88,17 +86,17 @@
     "n_eval": 323,
     "primary_metric": "ndcg_at_10",
     "primary_metric_label": "nDCG@10 (BEIR test qrels)",
-    "score": 0.3185683044731977,
+    "score": 0.27797501173923517,
     "ci_95": [
-      0.28271350354037805,
-      0.35317510629421134
+      0.242136321278026,
+      0.31102527109494416
     ],
     "baselines": {
       "old_native": 0.37223230447158534,
       "new_native": 0.37368597352749816,
-      "scaled_procrustes_no_mu_tgt": 0.27797501173923517,
+      "scaled_procrustes": 0.3185683044731977,
       "ridge": 0.30659988378217407,
-      "shuffled_control": 0.008129371649890575
+      "shuffled_control": 0.007465101877051187
     },
     "secondary_metrics": {
       "recall_at_100.old_native": 0.340299717655973,
@@ -106,32 +104,35 @@
       "recall_at_100.scaled_procrustes": 0.3343951012126466,
       "recall_at_100.scaled_procrustes_no_mu_tgt": 0.30790180752803203,
       "recall_at_100.ridge": 0.32333976727318536,
-      "recall_at_100.shuffled_control": 0.02913485359278184,
-      "delta_vs_old_native": -0.05366399999838762,
-      "delta_vs_old_native_ci_low": -0.07301317990860356,
-      "delta_vs_old_native_ci_high": -0.03471981679987962,
-      "delta_vs_new_native": -0.05511766905430041,
-      "delta_vs_new_native_ci_low": -0.07090149942458093,
-      "delta_vs_new_native_ci_high": -0.039427087611598834,
+      "recall_at_100.shuffled_control": 0.023332249730013802,
+      "delta_vs_old_native": -0.09425729273235021,
+      "delta_vs_old_native_ci_low": -0.11777226429029462,
+      "delta_vs_old_native_ci_high": -0.07307535329936399,
+      "delta_vs_new_native": -0.095710961788263,
+      "delta_vs_new_native_ci_low": -0.11639925737091548,
+      "delta_vs_new_native_ci_high": -0.07564637994740601,
       "ridge_alpha": 0.1,
-      "calib_val_cosine": 0.916338473073177,
-      "selected_variant": "scaled_procrustes",
+      "calib_val_cosine": 0.2904149924414901,
+      "selected_variant": "scaled_procrustes_no_mu_tgt",
+      "variant_rule": "by_direction",
       "holdout_mrr.scaled_procrustes": 0.99,
       "holdout_mrr.scaled_procrustes_no_mu_tgt": 0.99,
       "calib_role": "doc",
       "calib_fraction_of_index": 0.2752546105147261,
       "n_calib_overlap_removed": 0,
       "n_docs": 3633,
-      "protocol.harness": "platoskey.embeddings_beir/2",
+      "protocol.harness": "platoskey.embeddings_beir/3",
       "protocol.dataset": "nfcorpus",
       "protocol.seed": 0,
       "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs/bge-base-to-e5-large-query-nfcorpus-index",
-    "evaluator_commit": "102efd7761ad88fe856d020397916dd18f6e436c"
+    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus-index",
+    "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
   },
   "failure_modes": [
-    "mapped retrieval is significantly worse than old_native (delta -0.054)"
+    "mapped retrieval is significantly worse than old_native (delta -0.094)",
+    "adding add_mu_tgt improves retrieval on the test queries (0.319 vs 0.278)",
+    "ridge outperforms scaled Procrustes on this pair"
   ],
   "notes": "Per-query metrics: bge-base-to-e5-large-query-nfcorpus-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
   "attribution": {
