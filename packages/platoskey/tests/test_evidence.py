@@ -295,7 +295,27 @@ def toy_models(toy, monkeypatch):
 
     monkeypatch.setattr(L.LM, "from_pretrained", classmethod(from_pretrained))
     monkeypatch.setattr(L, "load_or_build_factset", lambda *a, **k: fs)
+    monkeypatch.setattr(L, "ALLOWED_REPRODUCE_DATASETS", L.ALLOWED_REPRODUCE_DATASETS | {"toy/facts"})
     return loaded
+
+
+def test_reproduce_refuses_unapproved_datasets(toy_run, tmp_path):
+    out, _ = toy_run
+    key = load_key(out / "toy-key.card.json")
+    bad_llm = json.loads(json.dumps(key.card))
+    bad_llm["evaluation"]["dataset_id"] = "evil/remote-script-dataset"
+    with pytest.raises(L.ReproduceError, match="unapproved dataset"):
+        L.evaluate_llm_key(bad_llm, key, tmp_path / "bad-llm")
+
+    from platoskey.evals import embeddings_beir as E
+
+    bad_emb = json.loads(json.dumps(key.card))
+    bad_emb["track"] = "embeddings"
+    bad_emb["direction"] = "query_to_old_index"
+    bad_emb["evaluation"]["secondary_metrics"]["protocol.harness"] = E.HARNESS
+    bad_emb["evaluation"]["secondary_metrics"]["protocol.dataset"] = "evil/remote-beir"
+    with pytest.raises(L.ReproduceError, match="unapproved dataset"):
+        E.evaluate_embeddings_key(bad_emb, key, tmp_path / "bad-emb")
 
 
 def test_reproduce_command_scores_a_local_card_with_pinned_safe_loaders(toy_run, toy, toy_models, tmp_path):

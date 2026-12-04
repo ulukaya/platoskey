@@ -1,5 +1,18 @@
 import { useEffect } from 'react';
-import { closedApiSides, harnessOf, httpsUrl, pullCommand, referenceScore, reproduceCommand, usageSnippet } from '../../shared/card';
+import {
+  COMMITTED_KEY_NAME,
+  closedApiSides,
+  harnessOf,
+  httpsUrl,
+  isGemmaKey,
+  localReproduceCommand,
+  localUsageSnippet,
+  localVerifyCommand,
+  pullCommand,
+  referenceScore,
+  reproduceCommand,
+  usageSnippet,
+} from '../../shared/card';
 import type { KeyRow } from '../../shared/card';
 import { CopyBlock, ExternalLink, Provenance, ScoreChart, Status } from '../components';
 import evidence from '../data/evidence.json';
@@ -56,8 +69,13 @@ function ClosedApiNotice({ card }: { card: KeyRow['card'] }) {
   );
 }
 
-function Source({ item }: { item: KeyRow }) {
+function Source({ item, isStatic }: { item: KeyRow; isStatic: boolean }) {
   const url = httpsUrl(item.artifact_url);
+  if (isStatic) {
+    if (item.name === COMMITTED_KEY_NAME) return <>Committed in <span className="mono">registry/cards/</span></>;
+    if (isGemmaKey(item.card)) return <>Weights withheld (Gemma Terms of Use); evidence published</>;
+    return <>Evidence published; rebuild locally with <span className="mono">scripts/run_day1_benchmarks.sh</span></>;
+  }
   if (!url) return <>Not hosted yet</>;
   if (item.hosted) return <>Hosted · <span className="mono">{new URL(url).host}</span></>;
   const commit = /\/resolve\/([0-9a-f]{40})\//.exec(url)?.[1];
@@ -83,6 +101,9 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
   }
 
   const { card } = item;
+  const isStatic = hub.mode === 'static';
+  const gemmaWithheld = isStatic && isGemmaKey(card);
+  const committedLocal = isStatic && item.name === COMMITTED_KEY_NAME;
   const cardUrl = hub.cardUrl(item.owner, item.name);
   const query = (key: string, value: string) => `/?${new URLSearchParams({ [key]: value })}`;
 
@@ -96,9 +117,29 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
           <a className="mono" href={query('to', item.recipient_model)}>{item.recipient_model}</a>
           <span className="muted"> · {trackLabels[item.track]} · {readable(card.direction)}{card.regime ? ` · ${regimeLabel(card.regime)}` : ''}</span>
         </p>
-        {/* Generated from the slug and validated integers only. Author-supplied text never reaches a copy box. */}
-        <CopyBlock text={pullCommand(item.owner, item.name)} />
-        <CopyBlock text={usageSnippet(item.owner, item.name, card)} label="Python" />
+        {/* Generated from the slug/name and validated integers only. Author-supplied text never reaches a copy box. */}
+        {isStatic ? (
+          gemmaWithheld ? (
+            <p className="muted">
+              Weights (<span className="mono">.safetensors</span>) are withheld pending Gemma Terms of Use review. The Key Card and per-example evidence logs are published below.
+            </p>
+          ) : (
+            <>
+              <CopyBlock text={localVerifyCommand(item.name)} />
+              <CopyBlock text={localUsageSnippet(item.name, card)} label="Python" />
+              {!committedLocal && (
+                <p className="muted">
+                  This repository commits weights for the SciFact exemplar; rebuild this key locally with <span className="mono">SEEDS=0 scripts/run_day1_benchmarks.sh</span> (or inspect the committed evidence below).
+                </p>
+              )}
+            </>
+          )
+        ) : (
+          <>
+            <CopyBlock text={pullCommand(item.owner, item.name)} />
+            <CopyBlock text={usageSnippet(item.owner, item.name, card)} label="Python" />
+          </>
+        )}
         {card.summary && <p className="summary">{card.summary}</p>}
       </header>
 
@@ -108,8 +149,8 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
       </section>
 
       <section aria-labelledby="repro-heading">
-        <h2 id="repro-heading">Reproductions</h2>
-        {item.reproductions_count > 0 ? (
+        <h2 id="repro-heading">Reproduction</h2>
+        {!isStatic && (item.reproductions_count > 0 ? (
           <p>
             Reproduced by{' '}
             {item.reproducer_handles.map((handle, index) => (
@@ -117,15 +158,20 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
             ))}
             . <a href="/docs#reproduced">What this means</a>
           </p>
-        ) : <p className="muted">No independent reproductions yet. <a href="/docs#reproduced">What counts</a></p>}
-        {harnessOf(card) && (
+        ) : <p className="muted">No independent reproductions yet. <a href="/docs#reproduced">What counts</a></p>)}
+        {harnessOf(card) && !gemmaWithheld && (
           <>
-            <CopyBlock text={reproduceCommand(item.owner, item.name)} />
+            <CopyBlock text={isStatic ? localReproduceCommand(item.name) : reproduceCommand(item.owner, item.name)} />
             <p className="muted">
               Repeats this card's held-out test on your machine with the pinned model revisions and prints whether your score
-              lands in its interval. Add <span className="mono">--attest</span> to report it.
+              lands in its 95% interval.{!isStatic && <> Add <span className="mono">--attest</span> to report it.</>}
             </p>
           </>
+        )}
+        {gemmaWithheld && (
+          <p className="muted">
+            Evidence logs for all 3 seeds are committed in the repository. Refit locally with gated Hugging Face access to Gemma 2 to reproduce from scratch.
+          </p>
         )}
       </section>
 
@@ -143,12 +189,12 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
         <dl className="facts">
           <div><dt>Size</dt><dd className="mono">{formatBytes(item.artifact_bytes)}</dd></div>
           <div><dt>SHA-256</dt><dd className="mono sha">{item.artifact_sha256}</dd></div>
-          <div><dt>Source</dt><dd><Source item={item} /></dd></div>
+          <div><dt>Source</dt><dd><Source item={item} isStatic={isStatic} /></dd></div>
           <div><dt>Author</dt><dd>
             <ExternalLink url={card.attribution.author_url}>{card.attribution.author}</ExternalLink>
             {!item.hosted && item.artifact_url && <span className="muted"> · indexed by @{item.owner}</span>}
           </dd></div>
-          <div><dt>Lookups</dt><dd className="mono" title="Times the CLI resolved this key. A lookup is not a completed download.">{formatCount(item.pulls)}</dd></div>
+          {!isStatic && <div><dt>Lookups</dt><dd className="mono" title="Times the CLI resolved this key. A lookup is not a completed download.">{formatCount(item.pulls)}</dd></div>}
           <Evidence slug={`${item.owner}/${item.name}`} />
         </dl>
       </section>

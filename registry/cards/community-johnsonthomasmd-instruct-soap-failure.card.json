@@ -70,7 +70,7 @@
     "Illustrates the hard boundary between single-hop factual recall patching and full generation/reasoning transfer.",
     "The SOAP result is stated without numbers. The thread links a GitHub repository with the code."
   ],
-  "notes": "Indexed explicitly in the Failures & Limits view to counter overbroad claims that Plato's Key transfers arbitrary domain competence or long-form generation.",
+  "notes": "Negative-result report contrasting single-hop factual patching with multi-step clinical generation.",
   "attribution": {
     "author": "@JohnsonThomasMD",
     "author_url": "https://x.com/JohnsonThomasMD",

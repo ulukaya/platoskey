@@ -13,11 +13,13 @@ import { keyPath, navigate } from '../router';
 // card names a model it cannot find, so `fit` has to be told which two models the
 // vectors came from (its defaults are placeholders).
 const CLI_STEPS = [
-  'pip install platoskey',
+  'pip install "git+https://github.com/ulukaya/platoskey.git#subdirectory=packages/platoskey"',
   'platoskey login',
   'platoskey fit --src donor.npy --tgt recipient.npy --out my-key --track embeddings --donor-model sentence-transformers/all-MiniLM-L6-v2 --recipient-model BAAI/bge-base-en-v1.5',
   'platoskey push my-key.card.json',
 ].join('\n');
+
+const LOCAL_INSTALL = 'pip install "git+https://github.com/ulukaya/platoskey.git#subdirectory=packages/platoskey"';
 
 const describe = (error: unknown) =>
   (error instanceof ApiError && error.details.length ? `${error.message} ${error.details.join('; ')}` : error instanceof Error ? error.message : String(error));
@@ -163,8 +165,23 @@ function HuggingFaceImport({ hub }: { hub: Hub }) {
 export function New({ hub }: { hub: Hub }) {
   const [tab, setTab] = useState<'cli' | 'hf'>('cli');
   useEffect(() => {
-    document.title = "New key · Plato's Key";
-  }, []);
+    document.title = hub.mode === 'static' ? "Run locally · Plato's Key" : "New key · Plato's Key";
+  }, [hub.mode]);
+
+  if (hub.mode === 'static') {
+    return (
+      <>
+        <h1>Static benchmark snapshot</h1>
+        <p>
+          This site is a read-only benchmark and evidence browser. There are no accounts, hosted uploads, or remote key pulls.
+        </p>
+        <p>
+          Install the package from <a href="https://github.com/ulukaya/platoskey" rel="noreferrer noopener" target="_blank">GitHub</a> to fit, verify, or reproduce keys locally:
+        </p>
+        <CopyBlock text={LOCAL_INSTALL} />
+      </>
+    );
+  }
 
   return (
     <>

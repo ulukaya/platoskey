@@ -21,7 +21,7 @@ const repo = new URL('../', web);
 const indexUrl = process.env.REGISTRY_INDEX
   ? pathToFileURL(resolve(process.env.REGISTRY_INDEX))
   : new URL('registry/index.json', repo);
-const owner = process.env.HUB_OWNER ?? 'platoskey';
+const owner = process.env.HUB_OWNER ?? 'ulukaya';
 
 const NAME_RE = /^[a-z0-9][a-z0-9._-]{2,63}$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
@@ -79,12 +79,14 @@ async function weightsBytes(card) {
   const file = card.transform.artifact_url;
   if (typeof file !== 'string' || file.includes('/') || file.includes('\\') || !file.endsWith('.safetensors')) return null;
   const candidates = [new URL(`registry/cards/${file}`, repo)];
-  try {
-    for (const run of await readdir(new URL('artifacts/runs/', repo))) {
-      candidates.push(new URL(`artifacts/runs/${run}/${file}`, repo));
+  for (const dir of ['artifacts/runs-v3/', 'artifacts/runs/']) {
+    try {
+      for (const run of await readdir(new URL(dir, repo))) {
+        candidates.push(new URL(`${dir}${run}/${file}`, repo));
+      }
+    } catch {
+      // No local runs directory (for example on the deploy builder).
     }
-  } catch {
-    // No local runs directory (for example on the deploy builder).
   }
   for (const candidate of candidates) {
     try {
@@ -150,7 +152,7 @@ for (const card of index.cards.filter((entry) => !isPullable(entry))) {
     note: card.title.slice(0, 280),
     source_url: https(card.attribution.source_url) ?? https(card.transform.artifact_url),
     created_at: `${card.attribution.date}T00:00:00Z`,
-    author: owner,
+    author: card.attribution.author,
     votes: null,
     fulfilled_owner: fulfilled?.owner ?? null,
     fulfilled_name: fulfilled?.name ?? null,

@@ -1,4 +1,4 @@
-"""Client for the Plato's Key hub (``platoskey.dev``): pull, push and attestation safety.
+"""Client for an optional Plato's Key hub: pull, push and attestation safety.
 
 Standard library only for transport (``urllib``); weights are read with ``safetensors``
 through :mod:`platoskey.io`, never with pickle.
@@ -42,7 +42,7 @@ from .io import KeyVerificationError, LoadedKey, atomic_write_json, load_card, l
 from .math_ops import verify_fixture
 from .schema import validate_card
 
-DEFAULT_HUB_URL = "https://platoskey.dev"
+DEFAULT_HUB_URL: str | None = None
 MAX_ARTIFACT_BYTES = 512 * 1024 * 1024
 _CHUNK = 1 << 20
 
@@ -72,12 +72,15 @@ class AttestSafetyError(HubError):
 # origins and credentials
 # ---------------------------------------------------------------------------
 
-def hub_origin(hub_url: str = DEFAULT_HUB_URL) -> str:
+def hub_origin(hub_url: str | None = DEFAULT_HUB_URL) -> str:
     """Normalise a hub URL to ``scheme://host[:port]``. HTTPS only, except on loopback."""
-    parts = urllib.parse.urlsplit(hub_url)
+    resolved = hub_url if hub_url is not None else os.environ.get("PLATOSKEY_HUB_URL")
+    if resolved is None:
+        raise HubError("no public hub is configured; pass --hub <https-url> or set PLATOSKEY_HUB_URL")
+    parts = urllib.parse.urlsplit(resolved)
     host = (parts.hostname or "").lower()
     if parts.scheme not in ("https", "http") or not host:
-        raise HubError(f"invalid hub URL: {hub_url!r}")
+        raise HubError(f"invalid hub URL: {resolved!r}")
     if parts.username or parts.password:
         raise HubError("hub URL must not contain credentials")
     if parts.scheme == "http" and host not in _LOOPBACK:
@@ -109,7 +112,7 @@ def _read_credentials(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def save_token(token: str, hub_url: str = DEFAULT_HUB_URL) -> Path:
+def save_token(token: str, hub_url: str | None = DEFAULT_HUB_URL) -> Path:
     """Store ``token`` for the origin of ``hub_url`` only. The file is written atomically with mode 0600."""
     if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token):
         raise HubError("not a platoskey access token (expected plk_ followed by 43 characters)")
@@ -138,7 +141,7 @@ def save_token(token: str, hub_url: str = DEFAULT_HUB_URL) -> Path:
     return path
 
 
-def load_token(hub_url: str = DEFAULT_HUB_URL) -> str | None:
+def load_token(hub_url: str | None = DEFAULT_HUB_URL) -> str | None:
     """Return the token saved for exactly this hub origin, or ``None``."""
     entry = _read_credentials(credentials_path()).get(hub_origin(hub_url))
     token = entry.get("token") if isinstance(entry, dict) else None
@@ -269,7 +272,7 @@ def default_cache_dir() -> Path:
     return Path(base) if base else Path.home() / ".cache" / "platoskey" / "keys"
 
 
-def cache_namespace(hub_url: str = DEFAULT_HUB_URL) -> str:
+def cache_namespace(hub_url: str | None = DEFAULT_HUB_URL) -> str:
     """Directory name that keeps one hub's cached keys apart from every other hub's."""
     return hashlib.sha256(hub_origin(hub_url).encode()).hexdigest()[:16]
 
@@ -278,7 +281,7 @@ def _canonical_card(card: Any) -> str:
     return json.dumps(card, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
-def pull_key(slug: str, hub_url: str = DEFAULT_HUB_URL, cache_dir: str | os.PathLike | None = None) -> LoadedKey:
+def pull_key(slug: str, hub_url: str | None = DEFAULT_HUB_URL, cache_dir: str | os.PathLike | None = None) -> LoadedKey:
     """Fetch ``owner/name`` into the cache and return the verified key.
 
     Resolve metadata, download to a temporary directory, verify SHA-256, load with
@@ -348,7 +351,7 @@ def _hub_name(card: Mapping[str, Any], name: str | None) -> str:
     return chosen
 
 
-def _require_token(hub_url: str) -> str:
+def _require_token(hub_url: str | None) -> str:
     token = load_token(hub_url)
     if token is None:
         raise HubError(f"not logged in to {hub_origin(hub_url)}: create a token on its /new page and save it with save_token()")
@@ -375,7 +378,7 @@ def _verify_detached_weights(card: Mapping[str, Any], weights: Path) -> None:
 
 
 def push_key(card_path: str | os.PathLike, weights_path: str | os.PathLike | None = None,
-             hub_url: str = DEFAULT_HUB_URL, name: str | None = None) -> dict:
+             hub_url: str | None = DEFAULT_HUB_URL, name: str | None = None) -> dict:
     """Publish a locally verified key: ``POST /keys`` -> presigned ``PUT`` -> ``POST /keys/:id/finalize``.
 
     The card must have a SHA-256 and a fixture, and both must hold for the weights file
@@ -439,7 +442,7 @@ def push_key(card_path: str | os.PathLike, weights_path: str | os.PathLike | Non
     return _api("POST", origin, f"/api/v1/keys/{key_id}/finalize", None, token)
 
 
-def push_hf_link(hf_url: str, card_path: str | os.PathLike, hub_url: str = DEFAULT_HUB_URL, name: str | None = None) -> dict:
+def push_hf_link(hf_url: str, card_path: str | os.PathLike, hub_url: str | None = DEFAULT_HUB_URL, name: str | None = None) -> dict:
     """Index a ``.safetensors`` file that stays on Hugging Face. The hub pins it to a commit SHA."""
     parts = urllib.parse.urlsplit(hf_url)
     if (parts.scheme != "https" or parts.hostname != "huggingface.co" or parts.port or parts.username or parts.password
@@ -506,7 +509,7 @@ def submit_attestation(
     artifact_sha256: str,
     evaluator: str,
     env: Mapping[str, Any] | None = None,
-    hub_url: str = DEFAULT_HUB_URL,
+    hub_url: str | None = DEFAULT_HUB_URL,
 ) -> dict:
     """Submit an independent reproduction attestation to ``POST /api/v1/keys/:owner/:name/attest``."""
     m = _SLUG_RE.fullmatch(slug)

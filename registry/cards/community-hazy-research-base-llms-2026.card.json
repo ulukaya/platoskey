@@ -50,9 +50,9 @@
     "fixture": null
   },
   "calibration": {
-    "dataset_id": "hazy-shared-facts (unreleased)",
+    "dataset_id": "hazy-shared-facts (<5,000 shared facts, unreleased)",
     "dataset_hash": null,
-    "n_samples": 5000,
+    "n_samples": null,
     "split_strategy": "subject_disjoint",
     "leak_filtered": null,
     "outlier_filtered": null

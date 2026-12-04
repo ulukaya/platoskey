@@ -82,7 +82,7 @@
     "In the post's first pair (Qwen2.5-0.5B and SmolLM2-360M), four single-token subjects at the first position, where these models keep massive activations, held validation transfer at 15%; dropping them raised it to 34%.",
     "Layers with highest mKNN similarity almost never align with functional fact-swapping layers."
   ],
-  "notes": "Serves as our harness acceptance gate target before running our own base-vs-instruct matrix.",
+  "notes": "Early independent reproduction of single-rotation factual patching on Qwen2.5-1.5B -> Qwen2.5-0.5B.",
   "attribution": {
     "author": "Sergei Parfenov",
     "author_url": "https://sergei-parfenov.com/",

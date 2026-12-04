@@ -34,7 +34,7 @@ function writeFilters(filters: Filters) {
 
 const contains = (haystack: string, needle: string) => haystack.toLowerCase().includes(needle.trim().toLowerCase());
 
-function KeyRowLink({ item }: { item: KeyListItem }) {
+function KeyRowLink({ item, isStatic }: { item: KeyListItem; isStatic: boolean }) {
   const { evaluation } = item;
   const share = shareOfReference(evaluation.score, referenceScore(item));
   const control = topControl(evaluation);
@@ -52,12 +52,16 @@ function KeyRowLink({ item }: { item: KeyListItem }) {
           <strong>{formatScore(evaluation, evaluation.score)}</strong>
           {context && <span className="muted"> · {context}</span>}
         </span>
-        <span className="key-repro">
-          {item.reproductions_count > 0
-            ? <span className="badge">Reproduced ×{item.reproductions_count}</span>
-            : <span className="muted">—</span>}
-        </span>
-        <span className="key-pulls mono">{formatCount(item.pulls)}</span>
+        {!isStatic && (
+          <>
+            <span className="key-repro">
+              {item.reproductions_count > 0
+                ? <span className="badge">Reproduced ×{item.reproductions_count}</span>
+                : <span className="muted">—</span>}
+            </span>
+            <span className="key-pulls mono">{formatCount(item.pulls)}</span>
+          </>
+        )}
       </a>
     </li>
   );
@@ -67,11 +71,12 @@ function KeyRowLink({ item }: { item: KeyListItem }) {
 function EmptyKeys({ hub, track, filtered }: { hub: Hub; track: Track | ''; filtered: boolean }) {
   const [requests] = useLoad<RequestRow[]>(() => hub.listRequests(), [hub]);
   const open = requests.state === 'ready'
-    ? requests.data.filter((request) => !request.fulfilled_name && (!track || request.track === track)).slice(0, 5)
+    ? requests.data.filter((request) => (!request.fulfilled_name || hub.mode === 'static') && (!track || request.track === track)).slice(0, 5)
     : [];
+  const listLabel = hub.mode === 'static' ? ' Reported elsewhere:' : ' Most requested:';
   return (
     <div className="empty">
-      <p>{filtered ? 'No keys match.' : 'No keys yet.'}{open.length > 0 && ' Most requested:'}</p>
+      <p>{filtered ? 'No keys match.' : 'No keys yet.'}{open.length > 0 && listLabel}</p>
       {open.length > 0 && (
         <ul className="plain-list">
           {open.map((request) => (
@@ -128,9 +133,10 @@ export function Home({ hub, search }: { hub: Hub; search: string }) {
       {keys.state === 'ready' && (rows.length ? (
         <>
           <div className="key-head" aria-hidden="true">
-            <span>Key</span><span>Score · share of reference · top control</span><span>Reproduced</span><span>Lookups</span>
+            <span>Key</span><span>Score · share of reference · top control</span>
+            {hub.mode !== 'static' && <><span>Reproduced</span><span>Lookups</span></>}
           </div>
-          <ul className="key-list">{rows.map((item) => <KeyRowLink key={`${item.owner}/${item.name}`} item={item} />)}</ul>
+          <ul className="key-list">{rows.map((item) => <KeyRowLink key={`${item.owner}/${item.name}`} item={item} isStatic={hub.mode === 'static'} />)}</ul>
         </>
       ) : <EmptyKeys hub={hub} track={filters.track} filtered={filtered} />)}
     </>

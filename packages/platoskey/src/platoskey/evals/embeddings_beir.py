@@ -58,6 +58,7 @@ log = logging.getLogger("platoskey.embeddings")
 # Written to every card as ``protocol.harness``; evaluate_embeddings_key repeats only this protocol.
 HARNESS = "platoskey.embeddings_beir/3"
 DATASETS = {"scifact": "mteb/scifact", "nfcorpus": "mteb/nfcorpus"}
+ALLOWED_REPRODUCE_DATASETS = frozenset(DATASETS) | frozenset(DATASETS.values())
 CALIB_SOURCES = {
     "ag_news": ("fancyzhx/ag_news", None, "train", "text"),
     "wikitext": ("Salesforce/wikitext", "wikitext-103-raw-v1", "train", "text"),
@@ -561,7 +562,12 @@ def evaluate_embeddings_key(
     direction = card.get("direction")
     if card.get("track") != "embeddings" or sm.get("protocol.harness") != HARNESS or direction not in DIRECTIONS:
         raise ReproduceError(f"this card does not record the {HARNESS} harness protocol, so there is nothing to repeat")
-    data = data or load_beir(sm["protocol.dataset"])
+    if data is None:
+        dataset_name = sm.get("protocol.dataset")
+        if dataset_name not in ALLOWED_REPRODUCE_DATASETS:
+            raise ReproduceError(
+                f"refusing to load unapproved dataset {dataset_name!r}; allowed: {sorted(DATASETS)}")
+        data = load_beir(dataset_name)
     if data.hash() != ev.get("dataset_hash"):
         raise ReproduceError(f"dataset_hash mismatch: the card evaluated {ev.get('dataset_hash')}, "
                              f"this machine loaded {data.hash()}")

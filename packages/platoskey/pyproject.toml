@@ -9,6 +9,7 @@ description = "Key Card v0 tooling: fit, verify, load, and evaluate cross-model 
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
+authors = [{name = "Ibrahim Ulukaya"}]
 dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
@@ -16,9 +17,13 @@ dependencies = [
     "click>=8.1",
 ]
 
+[project.urls]
+Homepage = "https://platoskey.ulukaya.dev"
+Repository = "https://github.com/ulukaya/platoskey"
+
 [project.optional-dependencies]
-llm = ["torch>=2.1", "transformers>=4.40", "datasets>=2.16", "accelerate>=0.26"]
-embeddings = ["torch>=2.1", "sentence-transformers>=2.6", "datasets>=2.16"]
+llm = ["torch>=2.1", "transformers>=4.46", "datasets>=3.0", "accelerate>=0.26"]
+embeddings = ["torch>=2.1", "sentence-transformers>=3.0", "datasets>=3.0"]
 test = ["pytest>=7"]
 
 [project.scripts]

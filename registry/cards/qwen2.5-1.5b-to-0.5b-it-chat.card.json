@@ -17,7 +17,8 @@
     "token_position": "subject_last_token",
     "prompt_template": "chat",
     "dtype": "float16",
-    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "license": "apache-2.0"
   },
   "recipient": {
     "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
@@ -29,7 +30,8 @@
     "token_position": "subject_last_token",
     "prompt_template": "chat",
     "dtype": "float16",
-    "revision": "7ae557604adf67be50417f59c2c2f167def9a775"
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "license": "apache-2.0"
   },
   "transform": {
     "method": "scaled_procrustes",
@@ -136,15 +138,15 @@
       "protocol.outlier_ratio": 5.0,
       "protocol.outlier_k_mad": null
     },
-    "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-chat --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-chat",
+    "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-chat --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-chat",
     "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
   },
   "failure_modes": [],
   "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 18 of 141 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
   "attribution": {
-    "author": "Plato's Key Index (platoskey.dev)",
-    "author_url": null,
-    "source_url": null,
+    "author": "Ibrahim Ulukaya",
+    "author_url": "https://ulukaya.dev",
+    "source_url": "https://github.com/ulukaya/platoskey",
     "verified_by": null,
     "date": "2026-12-01"
   }

@@ -29,15 +29,14 @@ mapped = key.apply(vectors)                   # (n, d_in) -> (n, d_out)
 
 `load_key` also reads third-party `.safetensors` and `.npz` maps (`plato-maps`, `nynxz/PlatoKeys`, `hanxiao/embedding-compatibility-adapters`), never with pickle.
 
-## Use a published key, and check its card yourself
+## Verify and reproduce a local key card
 
 ```bash
-platoskey pull owner/name                     # downloads, checks SHA-256 and fixture, then caches
-platoskey reproduce owner/name                # repeats the card's held-out test on this machine
-platoskey reproduce owner/name --attest       # and reports the score you measured to the hub
+platoskey verify registry/cards/bge-base-to-minilm-query-scifact-index.card.json
+platoskey reproduce registry/cards/bge-base-to-minilm-query-scifact-index.card.json
 ```
 
-`reproduce` fits nothing. It rebuilds the evaluation data and stops if its hash differs from the card's, loads both models at the commits the card pins (safetensors weights, no remote code), applies the published key, and prints whether your score lies inside the card's 95% interval. It works for cards written by the two harnesses below.
+`reproduce` fits nothing. It validates the dataset against an explicit allow-list and stops if its hash differs from the card's, loads both models at the commits the card pins (safetensors weights, no remote code), applies the key, and prints whether your score lies inside the card's 95% interval. It works for cards written by the two harnesses below. (Optional hub commands `pull`, `push`, `login` and `attest` require `--hub <url>` or `PLATOSKEY_HUB_URL`; no default public hub is configured.)
 
 ## Evaluate a pair of models
 

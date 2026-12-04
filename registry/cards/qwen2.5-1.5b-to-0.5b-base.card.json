@@ -17,7 +17,8 @@
     "token_position": "subject_last_token",
     "prompt_template": "raw",
     "dtype": "float16",
-    "revision": "8faed761d45a263340a0528343f099c05c9a4323"
+    "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+    "license": "apache-2.0"
   },
   "recipient": {
     "model_id": "Qwen/Qwen2.5-0.5B",
@@ -29,7 +30,8 @@
     "token_position": "subject_last_token",
     "prompt_template": "raw",
     "dtype": "float16",
-    "revision": "060db6499f32faf8b98477b0a26969ef7d8b9987"
+    "revision": "060db6499f32faf8b98477b0a26969ef7d8b9987",
+    "license": "apache-2.0"
   },
   "transform": {
     "method": "scaled_procrustes",
@@ -136,15 +138,15 @@
       "protocol.outlier_ratio": 5.0,
       "protocol.outlier_k_mad": null
     },
-    "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-0.5B --recipient-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-base",
+    "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-0.5B --recipient-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-base --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-base",
     "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
   },
   "failure_modes": [],
   "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 13 of 138 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
   "attribution": {
-    "author": "Plato's Key Index (platoskey.dev)",
-    "author_url": null,
-    "source_url": null,
+    "author": "Ibrahim Ulukaya",
+    "author_url": "https://ulukaya.dev",
+    "source_url": "https://github.com/ulukaya/platoskey",
     "verified_by": null,
     "date": "2026-12-01"
   }

@@ -185,6 +185,17 @@ export function harnessOf(card: Pick<KeyCard, 'evaluation'>): string | null {
   return typeof harness === 'string' && /^platoskey\.[a-z_]+\/\d+$/.test(harness) ? harness : null;
 }
 
+export const COMMITTED_KEY_NAME = 'bge-base-to-minilm-query-scifact-index';
+
+export function isGemmaKey(card: Pick<KeyCard, 'donor' | 'recipient'>): boolean {
+  return (card.donor.license ?? '').toLowerCase() === 'gemma' || (card.recipient.license ?? '').toLowerCase() === 'gemma';
+}
+
+function validName(name: string): string {
+  if (!NAME_RE.test(name)) throw new Error('invalid key name');
+  return name;
+}
+
 function slug(owner: string, name: string): string {
   if (!HANDLE_RE.test(owner) || !NAME_RE.test(name)) throw new Error('invalid key slug');
   return `${owner}/${name}`;
@@ -203,18 +214,34 @@ export function reproduceCommand(owner: string, name: string): string {
   return `platoskey reproduce ${slug(owner, name)}`;
 }
 
+export function localVerifyCommand(name: string): string {
+  return `platoskey verify registry/cards/${validName(name)}.card.json`;
+}
+
+export function localReproduceCommand(name: string): string {
+  return `platoskey reproduce registry/cards/${validName(name)}.card.json`;
+}
+
 const wholeNumber = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : '?');
 
-/** Three lines of Python that apply the key, with the shapes and layers the card declares. */
-export function usageSnippet(owner: string, name: string, card: Pick<KeyCard, 'track' | 'direction' | 'donor' | 'recipient'>): string {
-  const head = `from platoskey import pull_key\nkey = pull_key("${slug(owner, name)}")\n`;
+function applyLine(card: Pick<KeyCard, 'track' | 'direction' | 'donor' | 'recipient'>): string {
   const shapes = `(n, ${wholeNumber(card.donor.dim)}) -> (n, ${wholeNumber(card.recipient.dim)})`;
   if (card.direction === 'donor_to_recipient_patch') {
-    return `${head}recipient_state = key.apply(donor_state)  # donor layer ${wholeNumber(card.donor.layer)} -> recipient layer ${wholeNumber(card.recipient.layer)}, ${shapes}`;
+    return `recipient_state = key.apply(donor_state)  # donor layer ${wholeNumber(card.donor.layer)} -> recipient layer ${wholeNumber(card.recipient.layer)}, ${shapes}`;
   }
-  if (card.direction === 'query_to_old_index') return `${head}old_space_queries = key.apply(new_queries)  # search the old index with these, ${shapes}`;
-  if (card.direction === 'doc_to_new_index') return `${head}new_space_docs = key.apply(old_docs)  # index these for the new model, ${shapes}`;
-  return `${head}mapped = key.apply(vectors)  # ${shapes}`;
+  if (card.direction === 'query_to_old_index') return `old_space_queries = key.apply(new_queries)  # search the old index with these, ${shapes}`;
+  if (card.direction === 'doc_to_new_index') return `new_space_docs = key.apply(old_docs)  # index these for the new model, ${shapes}`;
+  return `mapped = key.apply(vectors)  # ${shapes}`;
+}
+
+/** Three lines of Python that apply a hub-pulled key, with the shapes and layers the card declares. */
+export function usageSnippet(owner: string, name: string, card: Pick<KeyCard, 'track' | 'direction' | 'donor' | 'recipient'>): string {
+  return `from platoskey import pull_key\nkey = pull_key("${slug(owner, name)}")\n${applyLine(card)}`;
+}
+
+/** Three lines of Python that apply a local key card, with the shapes and layers the card declares. */
+export function localUsageSnippet(name: string, card: Pick<KeyCard, 'track' | 'direction' | 'donor' | 'recipient'>): string {
+  return `from platoskey import load_key\nkey = load_key("registry/cards/${validName(name)}.card.json")\n${applyLine(card)}`;
 }
 
 /** https:// URL with no embedded credentials, or undefined. */

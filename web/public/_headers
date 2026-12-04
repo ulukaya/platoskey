@@ -2,11 +2,11 @@
 # (see vite.config.ts) so the policy is exercised locally.
 #
 # script-src and style-src are 'self' only: no inline scripts, no inline <style>, no eval.
-# connect-src allows the Supabase project (REST + auth); change it if the project uses a
-# custom domain. Uploaded weights are never served from this origin (see dl.platoskey.dev).
+# Static benchmark deploy uses connect-src 'self'. Add https://*.supabase.co only if
+# deploying the optional live hub backend.
 
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY

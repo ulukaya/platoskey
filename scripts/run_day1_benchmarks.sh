@@ -25,7 +25,7 @@ RUNS="${PLATOSKEY_RUNS:-artifacts/runs}"
 SEEDS="${SEEDS:-0 1 2}"
 SEED=0
 EMB_CACHE="artifacts/cache/emb"
-AUTHOR="Plato's Key Index (platoskey.dev)"
+AUTHOR="Ibrahim Ulukaya"
 LLM_BATCH="${LLM_BATCH:-128}"
 FAILED=()
 

@@ -146,45 +146,56 @@ def cache_files(cache: Path):
 # --------------------------------------------------------------------------- tokens
 
 def test_save_token_writes_0600_file_in_0700_dir():
-    path = hub.save_token(TOKEN, "https://platoskey.dev")
+    path = hub.save_token(TOKEN, "https://hub.example")
     assert path == hub.credentials_path()
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
     # Rewriting keeps the mode and leaves no temporary file behind.
-    hub.save_token(OTHER_TOKEN, "https://platoskey.dev")
+    hub.save_token(OTHER_TOKEN, "https://hub.example")
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert [p.name for p in path.parent.iterdir()] == ["credentials.json"]
-    assert hub.load_token("https://platoskey.dev") == OTHER_TOKEN
+    assert hub.load_token("https://hub.example") == OTHER_TOKEN
+
+
+def test_default_hub_url_is_unset_and_requires_explicit_hub(monkeypatch):
+    assert hub.DEFAULT_HUB_URL is None
+    monkeypatch.delenv("PLATOSKEY_HUB_URL", raising=False)
+    with pytest.raises(hub.HubError, match="no public hub"):
+        hub.hub_origin()
+    with pytest.raises(hub.HubError, match="no public hub"):
+        hub.pull_key("alice/tiny-key")
+    monkeypatch.setenv("PLATOSKEY_HUB_URL", "https://hub.example")
+    assert hub.hub_origin() == "https://hub.example"
 
 
 def test_token_is_scoped_to_its_origin():
-    hub.save_token(TOKEN, "https://platoskey.dev")
-    assert hub.load_token("https://platoskey.dev") == TOKEN
-    assert hub.load_token("https://PLATOSKEY.dev:443/some/path?x=1") == TOKEN  # same origin, normalised
-    for other in ("https://evil.example", "https://platoskey.dev.evil.example", "https://dl.platoskey.dev",
-                  "https://platoskey.dev:8443", "http://localhost:8000"):
+    hub.save_token(TOKEN, "https://hub.example")
+    assert hub.load_token("https://hub.example") == TOKEN
+    assert hub.load_token("https://HUB.example:443/some/path?x=1") == TOKEN  # same origin, normalised
+    for other in ("https://evil.example", "https://hub.example.evil.example", "https://dl.hub.example",
+                  "https://hub.example:8443", "http://localhost:8000"):
         assert hub.load_token(other) is None, other
 
     hub.save_token(OTHER_TOKEN, "http://localhost:8000")
-    assert hub.load_token("https://platoskey.dev") == TOKEN
+    assert hub.load_token("https://hub.example") == TOKEN
     assert hub.load_token("http://localhost:8000") == OTHER_TOKEN
     stored = json.loads(hub.credentials_path().read_text())
-    assert set(stored) == {"https://platoskey.dev", "http://localhost:8000"}
+    assert set(stored) == {"https://hub.example", "http://localhost:8000"}
 
 
 def test_load_token_refuses_a_file_other_users_can_read():
-    path = hub.save_token(TOKEN)
+    path = hub.save_token(TOKEN, "https://hub.example")
     os.chmod(path, 0o644)
     with pytest.raises(hub.HubError, match="readable by other users"):
-        hub.load_token()
+        hub.load_token("https://hub.example")
     with pytest.raises(hub.HubError, match="readable by other users"):
-        hub.save_token(OTHER_TOKEN)
+        hub.save_token(OTHER_TOKEN, "https://hub.example")
     os.chmod(path, 0o600)
-    assert hub.load_token() == TOKEN
+    assert hub.load_token("https://hub.example") == TOKEN
 
 
-@pytest.mark.parametrize("url", ["http://platoskey.dev", "http://evil.example", "ftp://platoskey.dev",
-                                 "https://user:pw@platoskey.dev", "platoskey.dev", ""])
+@pytest.mark.parametrize("url", ["http://hub.example", "http://evil.example", "ftp://hub.example",
+                                 "https://user:pw@hub.example", "hub.example", ""])
 def test_tokens_are_never_stored_for_or_sent_to_insecure_hubs(url):
     with pytest.raises(hub.HubError):
         hub.save_token(TOKEN, url)
@@ -196,7 +207,7 @@ def test_tokens_are_never_stored_for_or_sent_to_insecure_hubs(url):
 @pytest.mark.parametrize("token", ["", "plk_short", "ghp_" + "A" * 43, "plk_" + "A" * 42 + "\n", None])
 def test_save_token_rejects_malformed_tokens(token):
     with pytest.raises(hub.HubError, match="not a platoskey access token"):
-        hub.save_token(token)
+        hub.save_token(token, "https://hub.example")
 
 
 # --------------------------------------------------------------------------- pull
@@ -227,9 +238,9 @@ def test_pull_key_downloads_verifies_and_caches(tmp_path, hub_server, storage):
 
 
 def test_cache_namespace_is_one_directory_per_hub_origin():
-    assert hub.cache_namespace("https://platoskey.dev") == hub.cache_namespace("https://PLATOSKEY.dev:443/any/path")
+    assert hub.cache_namespace("https://hub.example") == hub.cache_namespace("https://HUB.example:443/any/path")
     namespaces = {hub.cache_namespace(url) for url in (
-        "https://platoskey.dev", "https://platoskey.dev:8443", "https://evil.example", "https://platoskey.dev.evil.example",
+        "https://hub.example", "https://hub.example:8443", "https://evil.example", "https://hub.example.evil.example",
         "http://localhost:8000", "http://127.0.0.1:8000")}
     assert len(namespaces) == 6
     assert all(len(n) == 16 and set(n) <= set("0123456789abcdef") for n in namespaces)
@@ -458,7 +469,7 @@ def test_push_key_requires_login_and_a_valid_name(tmp_path, hub_server, storage)
     with pytest.raises(hub.HubError, match="not logged in"):
         hub.push_key(card_path, weights_path, hub_server.url)
 
-    hub.save_token(TOKEN, "https://platoskey.dev")  # a token for another hub does not count
+    hub.save_token(TOKEN, "https://hub.example")  # a token for another hub does not count
     with pytest.raises(hub.HubError, match="not logged in"):
         hub.push_key(card_path, weights_path, hub_server.url)
 

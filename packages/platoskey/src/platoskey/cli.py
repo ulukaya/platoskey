@@ -318,10 +318,10 @@ def build_index(cards_dir, out_path, require_weights) -> None:
 
 
 @main.command("login")
-@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, show_default=True, help="Hub origin URL.")
+@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, envvar="PLATOSKEY_HUB_URL", help="Hub origin URL.")
 @click.option("--token", default=None, help="Personal access token (plk_...). Prompted securely if omitted.")
-def login(hub_url: str, token: str | None) -> None:
-    """Save a platoskey.dev access token (mode 0600, scoped to this hub origin)."""
+def login(hub_url: str | None, token: str | None) -> None:
+    """Save a hub access token (mode 0600, scoped to this hub origin)."""
     tok = token or click.prompt("Paste access token (plk_...)", hide_input=True)
     try:
         path = save_token(tok.strip(), hub_url=hub_url)
@@ -332,9 +332,9 @@ def login(hub_url: str, token: str | None) -> None:
 
 @main.command("pull")
 @click.argument("slug")
-@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, show_default=True)
+@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, envvar="PLATOSKEY_HUB_URL", help="Hub origin URL.")
 @click.option("--cache-dir", default=None, type=click.Path(file_okay=False))
-def pull(slug: str, hub_url: str, cache_dir: str | None) -> None:
+def pull(slug: str, hub_url: str | None, cache_dir: str | None) -> None:
     """Pull and verify a key (owner/name) from the hub into the local cache."""
     try:
         key = pull_key(slug, hub_url=hub_url, cache_dir=cache_dir)
@@ -348,8 +348,8 @@ def pull(slug: str, hub_url: str, cache_dir: str | None) -> None:
 @click.option("--weights", default=None, type=click.Path(exists=True, dir_okay=False), help="Path to .safetensors weights (default: sibling of card).")
 @click.option("--link", "hf_url", default=None, help="Register an external Hugging Face .safetensors URL instead of uploading.")
 @click.option("--name", default=None, help="Key slug name on the hub (defaults to card id).")
-@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, show_default=True)
-def push(card: str, weights: str | None, hf_url: str | None, name: str | None, hub_url: str) -> None:
+@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, envvar="PLATOSKEY_HUB_URL", help="Hub origin URL.")
+def push(card: str, weights: str | None, hf_url: str | None, name: str | None, hub_url: str | None) -> None:
     """Verify locally and publish a key card (and weights or HF link) to the hub."""
     try:
         if hf_url:
@@ -365,12 +365,12 @@ def push(card: str, weights: str | None, hf_url: str | None, name: str | None, h
 @click.argument("target")
 @click.option("--out-dir", default=None, type=click.Path(file_okay=False), help="Where to write the per-example log (default: ./reproductions/<name>).")
 @click.option("--attest", "do_attest", is_flag=True, help="Report the measured score to the hub (needs a token with the attest scope).")
-@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, show_default=True)
+@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, envvar="PLATOSKEY_HUB_URL", help="Hub origin URL (required when TARGET is owner/name).")
 @click.option("--cache-dir", default=None, type=click.Path(file_okay=False))
 @click.option("--device", default="auto")
 @click.option("--dtype", default="auto", help="auto | float16 | bfloat16 | float32 (LLM keys)")
 @click.option("--batch-size", type=int, default=None)
-def reproduce(target: str, out_dir: str | None, do_attest: bool, hub_url: str, cache_dir: str | None, device: str,
+def reproduce(target: str, out_dir: str | None, do_attest: bool, hub_url: str | None, cache_dir: str | None, device: str,
               dtype: str, batch_size: int | None) -> None:
     """Repeat a key's held-out evaluation on this machine and compare with its card.
 
@@ -408,9 +408,9 @@ def reproduce(target: str, out_dir: str | None, do_attest: bool, hub_url: str, c
 @click.option("--score", required=True, type=float, help="Independently reproduced primary metric score.")
 @click.option("--n-eval", required=True, type=int, help="Number of held-out evaluation examples.")
 @click.option("--evaluator", default="platoskey/0.1.0", show_default=True)
-@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, show_default=True)
+@click.option("--hub", "hub_url", default=DEFAULT_HUB_URL, envvar="PLATOSKEY_HUB_URL", help="Hub origin URL.")
 @click.option("--cache-dir", default=None, type=click.Path(file_okay=False))
-def attest(slug: str, score: float, n_eval: int, evaluator: str, hub_url: str, cache_dir: str | None) -> None:
+def attest(slug: str, score: float, n_eval: int, evaluator: str, hub_url: str | None, cache_dir: str | None) -> None:
     """Submit a score you measured yourself for a pulled key (after checking its safety pins).
 
     For keys evaluated with a platoskey harness, `platoskey reproduce SLUG --attest` measures the

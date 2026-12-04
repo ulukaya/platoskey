@@ -122,9 +122,11 @@ try {
     await page.getByLabel('From model').fill(snapshot.keys[0].donor_model.split('/').at(-1));
     const expected = snapshot.keys.filter((key) => key.donor_model.toLowerCase().includes(snapshot.keys[0].donor_model.split('/').at(-1).toLowerCase())).length;
     check(await page.locator('[data-row]').count() === expected, `From-model search narrows to ${expected} rows`);
+    check(await page.locator('header a[href="https://github.com/ulukaya/platoskey"]').count() === 1, '/ links to the GitHub repository');
+    check(await page.locator('header a[href="/new"]').count() === 0, '/ hides /new in static mode');
     await page.getByLabel('From model').fill('');
     await page.locator('[data-row] a').first().click();
-    await page.waitForSelector('.copy-block');
+    await page.waitForSelector('main h1');
     check(new URL(page.url()).pathname.split('/').length === 3, `clicking a row navigates to ${new URL(page.url()).pathname} without a reload`);
     await page.goBack();
     await page.waitForSelector('[data-row]');
@@ -132,17 +134,18 @@ try {
     await context.close();
   }
 
-  // Key pages: every key in the snapshot. A copy box may hold only text the site builds
-  // from the slug and from integers in the card: the pull command, three lines of Python
-  // that apply the key, and the reproduce command.
-  const slugPattern = '[A-Za-z0-9-]+/[a-z0-9._-]+';
-  const allowedCommand = new RegExp(`^(?:platoskey (?:pull|reproduce) ${slugPattern}`
-    + `|from platoskey import pull_key\\nkey = pull_key\\("${slugPattern}"\\)\\n[a-z_]+ = key\\.apply\\([a-z_]+\\)  # [a-z0-9 ,()>?-]+)$`);
-  const generated = (key) => [
-    `platoskey pull ${key.owner}/${key.name}`,
-    `from platoskey import pull_key\nkey = pull_key("${key.owner}/${key.name}")\n`,
-    ...(key.card.evaluation.secondary_metrics?.['protocol.harness'] ? [`platoskey reproduce ${key.owner}/${key.name}`] : []),
-  ];
+  // Key pages: every key in the snapshot. In static mode, a copy box may hold only text
+  // built from the validated card name and integers: local verify, local load_key usage,
+  // and local reproduce. Never pull, never --attest, never bare pip install platoskey.
+  const namePattern = '[a-z0-9][a-z0-9._-]{2,63}';
+  const allowedCommand = new RegExp(`^(?:platoskey (?:verify|reproduce) registry/cards/${namePattern}\\.card\\.json`
+    + `|from platoskey import load_key\\nkey = load_key\\("registry/cards/${namePattern}\\.card\\.json"\\)\\n[a-z_]+ = key\\.apply\\([a-z_]+\\)  # [a-z0-9 ,()>?-]+)$`);
+  const isGemma = (key) => (key.card.donor.license ?? '').toLowerCase() === 'gemma' || (key.card.recipient.license ?? '').toLowerCase() === 'gemma';
+  const generated = (key) => (isGemma(key) ? [] : [
+    `platoskey verify registry/cards/${key.name}.card.json`,
+    `from platoskey import load_key\nkey = load_key("registry/cards/${key.name}.card.json")\n`,
+    ...(key.card.evaluation.secondary_metrics?.['protocol.harness'] ? [`platoskey reproduce registry/cards/${key.name}.card.json`] : []),
+  ]);
   for (const [index, key] of snapshot.keys.entries()) {
     const path = `/${key.owner}/${key.name}`;
     if (index > 0) {
@@ -153,7 +156,7 @@ try {
       const boxes = await page.locator('.copy-block code').allTextContents();
       const expected = generated(key);
       check(boxes.length === expected.length && boxes.every((text, box) => text.startsWith(expected[box]) && allowedCommand.test(text)),
-        `${path} offers exactly the generated pull, usage and reproduce text`);
+        `${path} offers exactly the expected local commands (${boxes.length} box(es))`);
       await context.close();
       continue;
     }
@@ -166,17 +169,18 @@ try {
         ci: document.querySelectorAll('.chart-ci').length,
       };
     });
-    check(facts.copyBoxes[0] === `platoskey pull ${key.owner}/${key.name}`, `${path} leads with "${facts.copyBoxes[0]}"`);
-    check(facts.copyBoxes.every((text) => allowedCommand.test(text)), `${path} copy boxes contain only hub-generated commands`);
+    check(facts.copyBoxes[0] === `platoskey verify registry/cards/${key.name}.card.json`, `${path} leads with "${facts.copyBoxes[0]}"`);
+    check(facts.copyBoxes.every((text) => allowedCommand.test(text)), `${path} copy boxes contain only site-generated local commands`);
+    check(!facts.text.includes('platoskey pull ') && !facts.text.includes('--attest'), `${path} omits dead pull/--attest instructions in static mode`);
     check(generated(key).every((text, box) => facts.copyBoxes[box]?.startsWith(text)) && facts.copyBoxes.length === generated(key).length,
-      `${path} offers the pull command, a usage snippet and the reproduce command`);
+      `${path} offers local verify, usage and reproduce commands`);
     check(/\d+% of (self swap|old native|new native)/.test(facts.text) && facts.text.includes('(reference)'),
       `${path} states the score as a share of its reference`);
     const evidence = await page.locator('a[href^="/evidence/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
     const statuses = await Promise.all(evidence.map(async (href) => (await fetch(origin + href)).status));
     check(evidence.length > 0 && statuses.every((status) => status === 200), `${path} links ${evidence.length} evidence file(s) that all load`);
     check(order.pull < order.chart && order.chart < order.repro && order.repro < order.failure && order.failure < order.file && order.file < order.card,
-      `${path} orders pull command, chart, reproductions, failure modes, file, Key Card`);
+      `${path} orders command, chart, reproduction, failure modes, file, Key Card`);
     check(order.chartRows === 1 + Object.keys(key.card.evaluation.baselines).length, `${path} charts the score and all ${order.chartRows - 1} baselines`);
     check(order.ci === (key.card.evaluation.ci_95 ? 1 : 0), `${path} draws the 95% CI`);
     check(facts.text.includes(key.artifact_sha256), `${path} shows the SHA-256`);
@@ -188,24 +192,21 @@ try {
     await context.close();
   }
 
-  // Requests
+  // Elsewhere (static mode view of /requests)
   {
-    const { page, context } = await visit(browser, '/requests', 'requests');
-    check(await page.locator('.request-list [data-row]').count() === snapshot.requests.length, `/requests lists ${snapshot.requests.length} requests`);
-    check(await page.getByRole('button', { name: 'Request', exact: true }).isDisabled(), '/requests form is present and disabled in the static snapshot');
-    const fulfilled = snapshot.requests.filter((request) => request.fulfilled_name).length;
-    check(await page.locator('.request-list a.badge').count() === fulfilled, `/requests links ${fulfilled} fulfilled request(s) to their key`);
+    const { page, context, facts } = await visit(browser, '/requests', 'requests');
+    check((await page.locator('main h1').textContent()) === 'Reported elsewhere', '/requests renders as Reported elsewhere in static mode');
+    check(await page.locator('main [data-row]').count() === snapshot.requests.length, `/requests lists ${snapshot.requests.length} attributed community reports`);
+    check(!facts.text.includes('Request a key'), '/requests omits the disabled request form in static mode');
     await context.close();
   }
 
-  // New
+  // New (static mode notice; must never recommend unclaimed PyPI name)
   {
     const { page, context, facts } = await visit(browser, '/new', 'new');
-    check((await page.getByRole('tab').allTextContents()).join(',') === 'CLI,Hugging Face URL', '/new has the CLI and Hugging Face URL tabs');
-    check(/platoskey login\n.*platoskey fit .*\n.*platoskey push /s.test(facts.copyBoxes[0] ?? ''), '/new CLI tab shows login, fit, push');
-    await page.getByRole('tab', { name: 'Hugging Face URL' }).click();
-    check(await page.getByLabel('Hugging Face file URL').count() === 1, '/new Hugging Face tab has the URL form');
-    check(await page.getByRole('heading', { name: 'Access tokens' }).count() === 1, '/new has access token management');
+    check((await page.locator('main h1').textContent()) === 'Static benchmark snapshot', '/new renders static snapshot notice');
+    check(!facts.text.includes('pip install platoskey'), '/new never recommends unclaimed PyPI package name');
+    check((facts.copyBoxes[0] ?? '').includes('github.com/ulukaya/platoskey.git'), '/new offers git install from GitHub');
     await context.close();
   }
 
@@ -213,7 +214,7 @@ try {
   {
     const { page, context } = await visit(browser, '/docs', 'docs');
     const headings = (await page.locator('main h2').allTextContents()).join(' | ');
-    check(['Key Card v0', 'Reproduced by N', 'Security model', 'Closed-API models'].every((title) => headings.includes(title)), `/docs covers: ${headings}`);
+    check(['Key Card v0', 'Reproducing results locally', 'Closed-API models', 'About'].every((title) => headings.includes(title)), `/docs covers: ${headings}`);
     await context.close();
   }
 

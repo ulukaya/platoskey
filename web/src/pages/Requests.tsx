@@ -77,9 +77,10 @@ export function Requests({ hub }: { hub: Hub }) {
   const [requests, reload] = useLoad(() => hub.listRequests(), [hub]);
   const [mine, reloadMine] = useLoad(() => hub.myVotes(), [hub, session?.userId]);
   const [error, setError] = useState<string | null>(null);
+  const isStatic = hub.mode === 'static';
   useEffect(() => {
-    document.title = "Requests · Plato's Key";
-  }, []);
+    document.title = isStatic ? "Reported elsewhere · Plato's Key" : "Requests · Plato's Key";
+  }, [isStatic]);
 
   const voted = mine.state === 'ready' ? mine.data : new Set<string>();
   const canVote = hub.mode === 'live' && session !== null;
@@ -94,6 +95,34 @@ export function Requests({ hub }: { hub: Hub }) {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
+  }
+
+  if (isStatic) {
+    return (
+      <>
+        <h1>Reported elsewhere</h1>
+        <p className="lede">Attributed papers, repos and experiments from the community indexed alongside this benchmark. Scores are author-reported; follow each source link for methodology.</p>
+        {requests.state === 'loading' && <Status>Loading…</Status>}
+        {requests.state === 'error' && <Status tone="error">Could not load reports: {requests.message}</Status>}
+        {requests.state === 'ready' && (requests.data.length ? (
+          <ul className="plain-list">
+            {requests.data.map((request) => (
+              <li key={request.id} data-row>
+                <div className="request-body">
+                  <p className="request-pair mono">{request.donor_model} → {request.recipient_model}</p>
+                  <p className="muted">
+                    {trackLabels[request.track]}
+                    {request.author && <> · {request.author}</>}
+                    {request.note && <> · {request.note}</>}
+                    {request.source_url && <> · <ExternalLink url={request.source_url}>source</ExternalLink></>}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">No reports indexed.</p>)}
+      </>
+    );
   }
 
   return (

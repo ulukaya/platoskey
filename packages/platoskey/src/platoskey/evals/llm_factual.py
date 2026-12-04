@@ -58,6 +58,12 @@ log = logging.getLogger("platoskey.llm")
 HARNESS = "platoskey.llm_factual/3"
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 _DATASET_SOURCES = {"platoskey/curated-wikidata-facts-v0": "curated"}
+ALLOWED_REPRODUCE_DATASETS = frozenset({
+    "NeelNanda/counterfact-tracing",
+    "azhx/counterfact",
+    "platoskey/curated-wikidata-facts-v0",
+    "curated",
+})
 
 REGIME_FORMATS = {
     "base_to_base": ("raw", "raw"),
@@ -1014,8 +1020,15 @@ def evaluate_llm_key(
         raise ReproduceError(f"this card does not record the {HARNESS} harness protocol, so there is nothing to repeat")
     fmt_d, fmt_r = REGIME_FORMATS[card["regime"]]
     ld, lr, seed = int(card["donor"]["layer"]), int(card["recipient"]["layer"]), int(sm["protocol.seed"])
-    fs = factset or load_or_build_factset(_DATASET_SOURCES.get(ev["dataset_id"], ev["dataset_id"]),
-                                          max_facts=int(sm["protocol.max_facts"]) or None, seed=seed)
+    if factset is None:
+        dataset_id = ev.get("dataset_id")
+        if dataset_id not in ALLOWED_REPRODUCE_DATASETS:
+            raise ReproduceError(
+                f"refusing to load unapproved dataset {dataset_id!r}; allowed: {sorted(ALLOWED_REPRODUCE_DATASETS)}")
+        fs = load_or_build_factset(_DATASET_SOURCES.get(dataset_id, dataset_id),
+                                   max_facts=int(sm["protocol.max_facts"]) or None, seed=seed)
+    else:
+        fs = factset
     if fs.dataset_hash != ev.get("dataset_hash"):
         raise ReproduceError(f"dataset_hash mismatch: the card evaluated {ev.get('dataset_hash')}, "
                              f"this machine rebuilt {fs.dataset_hash}")

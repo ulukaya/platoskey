@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://platoskey.dev/spec/key-card-v0.schema.json",
+  "$id": "https://platoskey.ulukaya.dev/spec/key-card-v0.schema.json",
   "title": "Plato's Key Card v0",
   "description": "Versioned JSON manifest describing a cross-model linear/representation map, its exact apply pipeline, calibration provenance, verification fixture, and evaluation evidence.",
   "type": "object",

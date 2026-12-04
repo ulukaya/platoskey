@@ -15,7 +15,8 @@
     "prefix": "Represent this sentence for searching relevant passages: ",
     "normalize_input": true,
     "token_position": "pooled",
-    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+    "license": "mit"
   },
   "recipient": {
     "model_id": "intfloat/e5-large-v2",
@@ -25,7 +26,8 @@
     "prefix": "query: ",
     "normalize_input": true,
     "token_position": "pooled",
-    "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+    "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+    "license": "mit"
   },
   "transform": {
     "method": "scaled_procrustes",
@@ -126,7 +128,7 @@
       "protocol.seed": 0,
       "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
     },
-    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus",
+    "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus",
     "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
   },
   "failure_modes": [
@@ -134,9 +136,9 @@
   ],
   "notes": "Per-query metrics: bge-base-to-e5-large-query-nfcorpus.per_query.jsonl; calibration sizes: learning_curve.json. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
   "attribution": {
-    "author": "Plato's Key Index (platoskey.dev)",
-    "author_url": null,
-    "source_url": null,
+    "author": "Ibrahim Ulukaya",
+    "author_url": "https://ulukaya.dev",
+    "source_url": "https://github.com/ulukaya/platoskey",
     "verified_by": null,
     "date": "2026-12-01"
   }

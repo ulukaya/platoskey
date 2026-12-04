@@ -35,7 +35,7 @@
     "prompt_template": "code_review_yes_no",
     "prefix": null,
     "normalize_input": false,
-    "license": "gemma"
+    "license": "apache-2.0"
   },
   "transform": {
     "method": "low_rank_svd",

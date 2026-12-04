@@ -20,7 +20,7 @@
     "prompt_template": "task_adapter",
     "prefix": null,
     "normalize_input": true,
-    "license": "apache-2.0"
+    "license": "cc-by-nc-4.0"
   },
   "recipient": {
     "model_id": "jina-embeddings-v3 (the README's example pair; 8-model suite)",
@@ -39,7 +39,7 @@
   },
   "transform": {
     "method": "orthogonal_procrustes",
-    "apply_order": ["l2_normalize_src", "center_src", "matmul_W", "l2_normalize_out"],
+    "apply_order": ["l2_normalize_src", "center_src", "matmul_W", "add_mu_tgt", "l2_normalize_out"],
     "matrix_orientation": "row_vector_xW",
     "rank": null,
     "ridge_lambda": null,
@@ -92,7 +92,7 @@
   ],
   "notes": "Foundational embedding-migration benchmark. Our platoskey loader supports Han Xiao's .npz format (allow_pickle=False) directly.",
   "attribution": {
-    "author": "Han Xiao (Jina AI)",
+    "author": "Han Xiao",
     "author_url": "https://github.com/hanxiao",
     "source_url": "https://github.com/hanxiao/embedding-compatibility-adapters",
     "verified_by": null,

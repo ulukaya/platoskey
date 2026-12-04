@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T16:04:56Z",
+  "generated_at": "2026-12-03T01:54:35Z",
   "schema_version": "0.1.0",
   "n_cards": 26,
   "cards": [
@@ -20,7 +20,8 @@
         "prefix": "Represent this sentence for searching relevant passages: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "intfloat/e5-large-v2",
@@ -30,7 +31,8 @@
         "prefix": "query: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -131,7 +133,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -139,9 +141,9 @@
       ],
       "notes": "Per-query metrics: bge-base-to-e5-large-query-nfcorpus.per_query.jsonl; calibration sizes: learning_curve.json. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -169,7 +171,8 @@
         "prefix": "Represent this sentence for searching relevant passages: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "intfloat/e5-large-v2",
@@ -179,7 +182,8 @@
         "prefix": "query: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -280,7 +284,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus-index",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset nfcorpus --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-nfcorpus-index --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-nfcorpus-index",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -290,9 +294,9 @@
       ],
       "notes": "Per-query metrics: bge-base-to-e5-large-query-nfcorpus-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -320,7 +324,8 @@
         "prefix": "Represent this sentence for searching relevant passages: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "intfloat/e5-large-v2",
@@ -330,7 +335,8 @@
         "prefix": "query: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -431,7 +437,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-scifact",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-scifact",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -439,9 +445,9 @@
       ],
       "notes": "Per-query metrics: bge-base-to-e5-large-query-scifact.per_query.jsonl; calibration sizes: learning_curve.json. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -469,7 +475,8 @@
         "prefix": "Represent this sentence for searching relevant passages: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "intfloat/e5-large-v2",
@@ -479,7 +486,8 @@
         "prefix": "query: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -580,7 +588,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-scifact-index",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-e5-large-query-scifact-index --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/bge-base-to-e5-large-query-scifact-index",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -589,9 +597,9 @@
       ],
       "notes": "Per-query metrics: bge-base-to-e5-large-query-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -619,7 +627,8 @@
         "prefix": "Represent this sentence for searching relevant passages: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "sentence-transformers/all-MiniLM-L6-v2",
@@ -628,7 +637,8 @@
         "dim": 384,
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -729,7 +739,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "4c955a889eed01116933c287c23df42826c835cc744a4662ebbe9be837cd442a"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-minilm-query-scifact",
+        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/bge-base-to-minilm-query-scifact",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -737,9 +747,9 @@
       ],
       "notes": "Per-query metrics: bge-base-to-minilm-query-scifact.per_query.jsonl; calibration sizes: learning_curve.json. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -767,7 +777,8 @@
         "prefix": "Represent this sentence for searching relevant passages: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "sentence-transformers/all-MiniLM-L6-v2",
@@ -776,7 +787,8 @@
         "dim": 384,
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -877,7 +889,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "4c955a889eed01116933c287c23df42826c835cc744a4662ebbe9be837cd442a"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/bge-base-to-minilm-query-scifact-index",
+        "repro_command": "platoskey -v eval-embeddings --old-model sentence-transformers/all-MiniLM-L6-v2 --old-revision 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id bge-base-to-minilm-query-scifact-index --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/bge-base-to-minilm-query-scifact-index",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -885,9 +897,9 @@
       ],
       "notes": "Per-query metrics: bge-base-to-minilm-query-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -1011,7 +1023,7 @@
         "prompt_template": "task_adapter",
         "prefix": null,
         "normalize_input": true,
-        "license": "apache-2.0"
+        "license": "cc-by-nc-4.0"
       },
       "recipient": {
         "model_id": "jina-embeddings-v3 (the README's example pair; 8-model suite)",
@@ -1034,6 +1046,7 @@
           "l2_normalize_src",
           "center_src",
           "matmul_W",
+          "add_mu_tgt",
           "l2_normalize_out"
         ],
         "matrix_orientation": "row_vector_xW",
@@ -1088,7 +1101,7 @@
       ],
       "notes": "Foundational embedding-migration benchmark. Our platoskey loader supports Han Xiao's .npz format (allow_pickle=False) directly.",
       "attribution": {
-        "author": "Han Xiao (Jina AI)",
+        "author": "Han Xiao",
         "author_url": "https://github.com/hanxiao",
         "source_url": "https://github.com/hanxiao/embedding-compatibility-adapters",
         "verified_by": null,
@@ -1158,9 +1171,9 @@
         "fixture": null
       },
       "calibration": {
-        "dataset_id": "hazy-shared-facts (unreleased)",
+        "dataset_id": "hazy-shared-facts (<5,000 shared facts, unreleased)",
         "dataset_hash": null,
-        "n_samples": 5000,
+        "n_samples": null,
         "split_strategy": "subject_disjoint",
         "leak_filtered": null,
         "outlier_filtered": null
@@ -1285,7 +1298,7 @@
         "Illustrates the hard boundary between single-hop factual recall patching and full generation/reasoning transfer.",
         "The SOAP result is stated without numbers. The thread links a GitHub repository with the code."
       ],
-      "notes": "Indexed explicitly in the Failures & Limits view to counter overbroad claims that Plato's Key transfers arbitrary domain competence or long-form generation.",
+      "notes": "Negative-result report contrasting single-hop factual patching with multi-step clinical generation.",
       "attribution": {
         "author": "@JohnsonThomasMD",
         "author_url": "https://x.com/JohnsonThomasMD",
@@ -1481,7 +1494,7 @@
         "In the post's first pair (Qwen2.5-0.5B and SmolLM2-360M), four single-token subjects at the first position, where these models keep massive activations, held validation transfer at 15%; dropping them raised it to 34%.",
         "Layers with highest mKNN similarity almost never align with functional fact-swapping layers."
       ],
-      "notes": "Serves as our harness acceptance gate target before running our own base-vs-instruct matrix.",
+      "notes": "Early independent reproduction of single-rotation factual patching on Qwen2.5-1.5B -> Qwen2.5-0.5B.",
       "attribution": {
         "author": "Sergei Parfenov",
         "author_url": "https://sergei-parfenov.com/",
@@ -1623,7 +1636,7 @@
         "prompt_template": "code_review_yes_no",
         "prefix": null,
         "normalize_input": false,
-        "license": "gemma"
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "low_rank_svd",
@@ -1710,7 +1723,8 @@
         "prefix": "passage: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "BAAI/bge-base-en-v1.5",
@@ -1719,7 +1733,8 @@
         "dim": 768,
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -1822,7 +1837,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/e5-large-to-bge-base-doc-scifact",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/e5-large-to-bge-base-doc-scifact",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -1830,9 +1845,9 @@
       ],
       "notes": "Per-query metrics: e5-large-to-bge-base-doc-scifact.per_query.jsonl; calibration sizes: learning_curve.json. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -1860,7 +1875,8 @@
         "prefix": "passage: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "recipient": {
         "model_id": "BAAI/bge-base-en-v1.5",
@@ -1869,7 +1885,8 @@
         "dim": 768,
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+        "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -1972,7 +1989,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "8eddc2f17f6b514e52012de5ca7a687904c70465e7799ef4db6ee844d5a27a8e"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/e5-large-to-bge-base-doc-scifact-index",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model BAAI/bge-base-en-v1.5 --new-revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --direction doc_to_new_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id e5-large-to-bge-base-doc-scifact-index --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/e5-large-to-bge-base-doc-scifact-index",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -1980,9 +1997,9 @@
       ],
       "notes": "Per-query metrics: e5-large-to-bge-base-doc-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -2012,7 +2029,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "c5ebcd40d208330abc697524c919956e692655cf"
+        "revision": "c5ebcd40d208330abc697524c919956e692655cf",
+        "license": "gemma"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-1.5B",
@@ -2024,7 +2042,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "8faed761d45a263340a0528343f099c05c9a4323"
+        "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -2131,15 +2150,15 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b --donor-revision c5ebcd40d208330abc697524c919956e692655cf --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id gemma2-2b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/gemma2-2b-to-qwen2.5-1.5b-base",
+        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b --donor-revision c5ebcd40d208330abc697524c919956e692655cf --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id gemma2-2b-to-qwen2.5-1.5b-base --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/gemma2-2b-to-qwen2.5-1.5b-base",
         "evaluator_commit": "d4c3bc10f0ed6ae3c26d8b62c1309bfed710a706"
       },
       "failure_modes": [],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 3 of 147 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 3 of 147 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum. Weights (.safetensors) are withheld from public distribution pending Gemma Terms of Use review; the Key Card and per-example evidence logs are published.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-02"
       },
@@ -2169,7 +2188,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "chat",
         "dtype": "float16",
-        "revision": "299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8"
+        "revision": "299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8",
+        "license": "gemma"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
@@ -2181,7 +2201,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "chat",
         "dtype": "float16",
-        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -2288,17 +2309,17 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b-it --donor-revision 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id gemma2-2b-to-qwen2.5-1.5b-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/gemma2-2b-to-qwen2.5-1.5b-it",
+        "repro_command": "platoskey -v eval-llm --donor google/gemma-2-2b-it --donor-revision 299a8560bedf22ed1c72a8a11e7dce4a7f9f51f8 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id gemma2-2b-to-qwen2.5-1.5b-it --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/gemma2-2b-to-qwen2.5-1.5b-it",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
         "selected layers sit on the edge of the searched range (donor_upper); a better layer may lie outside it"
       ],
-      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 6 of 147 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
+      "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 6 of 147 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum. Weights (.safetensors) are withheld from public distribution pending Gemma Terms of Use review; the Key Card and per-example evidence logs are published.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -2328,7 +2349,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "8faed761d45a263340a0528343f099c05c9a4323"
+        "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
@@ -2340,7 +2362,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "chat",
         "dtype": "float16",
-        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -2447,15 +2470,15 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime base_to_instruct --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-base-to-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-base-to-it",
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime base_to_instruct --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-base-to-it --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen2.5-1.5b-base-to-it",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
       "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 28 of 162 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -2485,7 +2508,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "8faed761d45a263340a0528343f099c05c9a4323"
+        "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-0.5B",
@@ -2497,7 +2521,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "060db6499f32faf8b98477b0a26969ef7d8b9987"
+        "revision": "060db6499f32faf8b98477b0a26969ef7d8b9987",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -2604,15 +2629,15 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-0.5B --recipient-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-base",
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B --donor-revision 8faed761d45a263340a0528343f099c05c9a4323 --recipient Qwen/Qwen2.5-0.5B --recipient-revision 060db6499f32faf8b98477b0a26969ef7d8b9987 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-base --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-base",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
       "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 13 of 138 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -2642,7 +2667,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "chat",
         "dtype": "float16",
-        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
@@ -2654,7 +2680,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "chat",
         "dtype": "float16",
-        "revision": "7ae557604adf67be50417f59c2c2f167def9a775"
+        "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -2761,15 +2788,15 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-chat --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-chat",
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-chat --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-chat",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
       "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 18 of 141 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -2799,7 +2826,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
@@ -2811,7 +2839,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "7ae557604adf67be50417f59c2c2f167def9a775"
+        "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -2918,15 +2947,15 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_raw --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-raw --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-raw",
+        "repro_command": "platoskey -v eval-llm --donor Qwen/Qwen2.5-1.5B-Instruct --donor-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --recipient Qwen/Qwen2.5-0.5B-Instruct --recipient-revision 7ae557604adf67be50417f59c2c2f167def9a775 --regime instruct_to_instruct_raw --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id qwen2.5-1.5b-to-0.5b-it-raw --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen2.5-1.5b-to-0.5b-it-raw",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
       "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 3 of 138 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -2955,7 +2984,8 @@
         "prompt_template": "query",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+        "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "intfloat/e5-large-v2",
@@ -2965,7 +2995,8 @@
         "prefix": "query: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -3066,7 +3097,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "f695d9ccc2c4c98b76ffd59bacbada9dd7f8d61581183bfd0516b0f6d4aedbfc"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen3-0.6b-to-e5-large-query-scifact",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib ag_news --n-calib 5000 --calib-sweep 500,1000,2000 --seed 0 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen3-0.6b-to-e5-large-query-scifact",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -3074,9 +3105,9 @@
       ],
       "notes": "Per-query metrics: qwen3-0.6b-to-e5-large-query-scifact.per_query.jsonl; calibration sizes: learning_curve.json. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -3105,7 +3136,8 @@
         "prompt_template": "query",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
+        "revision": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "intfloat/e5-large-v2",
@@ -3115,7 +3147,8 @@
         "prefix": "query: ",
         "normalize_input": true,
         "token_position": "pooled",
-        "revision": "f169b11e22de13617baa190a028a32f3493550b6"
+        "revision": "f169b11e22de13617baa190a028a32f3493550b6",
+        "license": "mit"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -3216,7 +3249,7 @@
           "protocol.seed": 0,
           "protocol.prompts_sha256": "f695d9ccc2c4c98b76ffd59bacbada9dd7f8d61581183bfd0516b0f6d4aedbfc"
         },
-        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact-index --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/qwen3-0.6b-to-e5-large-query-scifact-index",
+        "repro_command": "platoskey -v eval-embeddings --old-model intfloat/e5-large-v2 --old-revision f169b11e22de13617baa190a028a32f3493550b6 --new-model Qwen/Qwen3-Embedding-0.6B --new-revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --direction query_to_old_index --dataset scifact --calib index_sample --n-calib 1000 --calib-sweep 100,250,500 --seed 0 --cache-dir artifacts/cache/emb --id qwen3-0.6b-to-e5-large-query-scifact-index --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/qwen3-0.6b-to-e5-large-query-scifact-index",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [
@@ -3224,9 +3257,9 @@
       ],
       "notes": "Per-query metrics: qwen3-0.6b-to-e5-large-query-scifact-index.per_query.jsonl; calibration sizes: learning_curve.json. Calibration texts are documents sampled from the evaluated index, embedded as documents by both models; no query and no relevance label was read. Security: linear maps between embedding spaces weaken the assumption that stored embeddings cannot be inverted.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
@@ -3256,7 +3289,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "effd688a12921b4cc83e3312b6feb579f70f9c71"
+        "revision": "effd688a12921b4cc83e3312b6feb579f70f9c71",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-1.5B",
@@ -3268,7 +3302,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "raw",
         "dtype": "float16",
-        "revision": "8faed761d45a263340a0528343f099c05c9a4323"
+        "revision": "8faed761d45a263340a0528343f099c05c9a4323",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -3375,15 +3410,15 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B --donor-revision effd688a12921b4cc83e3312b6feb579f70f9c71 --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id smollm2-1.7b-to-qwen2.5-1.5b-base --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/smollm2-1.7b-to-qwen2.5-1.5b-base",
+        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B --donor-revision effd688a12921b4cc83e3312b6feb579f70f9c71 --recipient Qwen/Qwen2.5-1.5B --recipient-revision 8faed761d45a263340a0528343f099c05c9a4323 --regime base_to_base --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id smollm2-1.7b-to-qwen2.5-1.5b-base --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/smollm2-1.7b-to-qwen2.5-1.5b-base",
         "evaluator_commit": "d4c3bc10f0ed6ae3c26d8b62c1309bfed710a706"
       },
       "failure_modes": [],
       "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 16 of 135 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-02"
       },
@@ -3413,7 +3448,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "chat",
         "dtype": "float16",
-        "revision": "31b70e2e869a7173562077fd711b654946d38674"
+        "revision": "31b70e2e869a7173562077fd711b654946d38674",
+        "license": "apache-2.0"
       },
       "recipient": {
         "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
@@ -3425,7 +3461,8 @@
         "token_position": "subject_last_token",
         "prompt_template": "chat",
         "dtype": "float16",
-        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+        "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+        "license": "apache-2.0"
       },
       "transform": {
         "method": "scaled_procrustes",
@@ -3532,15 +3569,15 @@
           "protocol.outlier_ratio": 5.0,
           "protocol.outlier_k_mad": null
         },
-        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B-Instruct --donor-revision 31b70e2e869a7173562077fd711b654946d38674 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id smollm2-1.7b-to-qwen2.5-1.5b-it --author 'Plato'\"'\"'s Key Index (platoskey.dev)' --out-dir artifacts/runs-v3/smollm2-1.7b-to-qwen2.5-1.5b-it",
+        "repro_command": "platoskey -v eval-llm --donor HuggingFaceTB/SmolLM2-1.7B-Instruct --donor-revision 31b70e2e869a7173562077fd711b654946d38674 --recipient Qwen/Qwen2.5-1.5B-Instruct --recipient-revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 --regime instruct_to_instruct_chat --max-facts 0 --max-val-pairs 400 --batch-size 128 --seed 0 --id smollm2-1.7b-to-qwen2.5-1.5b-it --author 'Ibrahim Ulukaya' --out-dir artifacts/runs-v3/smollm2-1.7b-to-qwen2.5-1.5b-it",
         "evaluator_commit": "116fea64143b598850b49692a75295a274e5bdcd"
       },
       "failure_modes": [],
       "notes": "Raw per-fact outcomes: results.jsonl; layer grid: layer_grid.json; method=scaled_procrustes. 13 of 136 layer pairs score within one standard error of the selected pair on validation, so the selected layers are one good choice, not a measured optimum.",
       "attribution": {
-        "author": "Plato's Key Index (platoskey.dev)",
-        "author_url": null,
-        "source_url": null,
+        "author": "Ibrahim Ulukaya",
+        "author_url": "https://ulukaya.dev",
+        "source_url": "https://github.com/ulukaya/platoskey",
         "verified_by": null,
         "date": "2026-12-01"
       },
