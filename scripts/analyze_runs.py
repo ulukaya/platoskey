@@ -72,7 +72,7 @@ def mcnemar_exact(b: int, c: int) -> float:
 
 
 def pval(p: float) -> str:
-    return "< 0.001" if p < 0.0005 else f"{p:.3f}"
+    return "< 0.001" if p < 0.001 else f"{p:.3f}"
 
 
 def table(header: list[str], rows: list[list[str]]) -> list[str]:
@@ -289,9 +289,17 @@ def llm_sections(llm: list[dict]) -> list[str]:
     fit_all = [r["seeds"][s]["summary"]["accuracy"]["fit_all_facts"] - r["seeds"][s]["summary"]["accuracy"]["transfer"]
                for r in llm for s in sorted(r["seeds"]) if "fit_all_facts" in r["seeds"][s]["summary"]["accuracy"]]
     if fit:
+        n_joint_s0 = [r["card"]["calibration"]["n_samples"] for r in llm]
+        n_all_s0 = [r["sm"]["n_train_all"] for r in llm]
+        n_joint_all = [r["seeds"][s]["summary"]["n"]["train_calib"] for r in llm for s in r["seeds"] if r["seeds"][s]["summary"].get("n")]
+        n_all_all = [r["seeds"][s]["summary"]["n"]["train_all"] for r in llm for s in r["seeds"] if r["seeds"][s]["summary"].get("n")]
         extra = f"; across all {len(fit_all)} (run, seed) evaluations, {sum(d > 0 for d in fit_all)} of {len(fit_all)}" if len(fit_all) > len(fit) else ""
+        counts_note = (f" (jointly recalled training facts: {min(n_joint_s0):,}–{max(n_joint_s0):,} on seed 0, "
+                       f"{min(n_joint_all):,}–{max(n_joint_all):,} across all {len(n_joint_all)} evals; "
+                       f"all training facts: {min(n_all_s0):,}–{max(n_all_s0):,} on seed 0, "
+                       f"{min(n_all_all):,}–{max(n_all_all):,} across all {len(n_all_all)} evals)")
         out.append(f"- Calibration facts: fitting on every training fact scores higher than fitting on the jointly recalled "
-                   f"ones in {sum(d > 0 for d in fit)} of {len(fit)} seed-0 runs (by {points(min(fit))} to {points(max(fit))} points{extra}).")
+                   f"ones in {sum(d > 0 for d in fit)} of {len(fit)} seed-0 runs (by {points(min(fit))} to {points(max(fit))} points{extra}){counts_note}.")
     above = [r for r in llm if r["ev"]["score"] > r["ev"]["baselines"]["self_swap"]]
     out.append(f"- Transfer above self-swap: {len(above)} of {len(llm)} runs; in {sum(r['ev']['ci_95'][0] > r['ev']['baselines']['self_swap'] for r in above)} "
                "of them self-swap lies below the transfer confidence interval.")
@@ -310,8 +318,16 @@ def llm_sections(llm: list[dict]) -> list[str]:
     miss = [r["sm"]["miss_recovery"] for r in llm if r["sm"].get("miss_recovery") is not None]
     if miss:
         miss_control = max(r["sm"].get(k) or 0.0 for r in llm for k in ("miss_recovery_shuffled_control", "miss_recovery_mean_key"))
-        out.append(f"- Misses: the mapped donor state recovers {pct(min(miss))} to {pct(max(miss))} of the facts the recipient "
-                   f"misses; the highest control is {pct(miss_control)}.")
+        miss_all = [r["seeds"][s]["summary"]["miss_recovery"]["rate"]
+                    for r in llm for s in r["seeds"] if isinstance(r["seeds"][s]["summary"].get("miss_recovery"), dict)]
+        miss_ctrl_all = max((v or 0.0) for r in llm for s in r["seeds"]
+                            if isinstance(r["seeds"][s]["summary"].get("miss_recovery"), dict)
+                            for v in (r["seeds"][s]["summary"]["miss_recovery"].get("controls") or {}).values())
+        all_note = (f" Across all {len(miss_all)} (run, seed) evaluations, miss recovery ranges from "
+                    f"{pct(min(miss_all))} to {pct(max(miss_all))}; the highest control is {pct(miss_ctrl_all)}."
+                    if len(miss_all) > len(miss) else "")
+        out.append(f"- Misses: on seed 0, the mapped donor state recovers {pct(min(miss))} to {pct(max(miss))} of the facts the recipient "
+                   f"misses; the highest control is {pct(miss_control)}.{all_note}")
     out += [f"- Layer selection: in {tied} of {len(llm)} runs more than one grid cell is within one standard error of the "
             f"selected one; {edge} of {len(llm)} selections sit on the edge of the searched range.",
             f"- Regime and layers: the within-1-SE layer ranges overlap on both sides in {sum(overlaps)} of {len(overlaps)} "
@@ -430,6 +446,15 @@ def embedding_sections(emb: list[dict]) -> list[str]:
         if matched_500:
             out.append(f"- At matched n = 500 fit texts (seed 0), own-index calibration still scores higher than out-of-domain in "
                        f"{sum(matched_500)} of {len(matched_500)} configurations.")
+        own_100 = []
+        for r in emb:
+            if r["card"]["regime"] == "in_domain_index_sample":
+                p100 = next((p for p in r["learning_curve"]["points"] if p["n"] == 100), None)
+                if p100:
+                    own_100.append(p100["ndcg_at_10"][r["sm"]["selected_variant"]] / native(r)[1])
+        if own_100:
+            out.append(f"- At n = 100 own-index documents only (seed 0, zero queries in fit), retention ranges from "
+                       f"{pct(min(own_100))} to {pct(max(own_100))} ({pct(min(own_100), 0)} to {pct(max(own_100), 0)}).")
     if own_wins:
         all_own_ret = [r["seeds"][s]["summary"]["metrics"][r["sm"]["selected_variant"]]["ndcg_at_10"] / r["seeds"][s]["summary"]["metrics"][native(r)[0]]["ndcg_at_10"]
                        for r in emb if r["card"]["regime"] == "in_domain_index_sample" for s in r["seeds"]]

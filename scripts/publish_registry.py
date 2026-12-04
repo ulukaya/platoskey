@@ -90,7 +90,20 @@ def publish(runs: Path, registry: Path) -> list[str]:
                 write_atomic(evidence / name, gzip_bytes(data) if name.endswith(".gz") else data)
         if seed:
             continue
-        write_atomic(registry / "cards" / f"{slug}.card.json", text.encode())
+        dest_card = registry / "cards" / f"{slug}.card.json"
+        if dest_card.is_file():
+            # Preserve curated endpoint licenses and withholding notes when re-publishing a run.
+            incoming = json.loads(text)
+            existing = json.loads(dest_card.read_text(encoding="utf-8"))
+            for side in ("donor", "recipient"):
+                if not incoming.get(side, {}).get("license") and existing.get(side, {}).get("license"):
+                    incoming[side]["license"] = existing[side]["license"]
+            if existing.get("notes") and not incoming.get("notes"):
+                incoming["notes"] = existing["notes"]
+            elif existing.get("notes") and "Gemma Terms of Use" in existing["notes"] and "Gemma Terms of Use" not in (incoming.get("notes") or ""):
+                incoming["notes"] = existing["notes"]
+            text = json.dumps(incoming, indent=2) + "\n"
+        write_atomic(dest_card, text.encode())
         shutil.copyfile(run / f"{slug}.safetensors", registry / "cards" / f"{slug}.safetensors")
         published.append(slug)
     return published

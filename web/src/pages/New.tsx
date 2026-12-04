@@ -19,7 +19,11 @@ const CLI_STEPS = [
   'platoskey push my-key.card.json',
 ].join('\n');
 
-const LOCAL_INSTALL = 'pip install "git+https://github.com/ulukaya/platoskey.git#subdirectory=packages/platoskey"';
+const LOCAL_INSTALL = [
+  'git clone https://github.com/ulukaya/platoskey.git && cd platoskey',
+  'python3 -m venv .venv && source .venv/bin/activate',
+  'pip install -e "packages/platoskey[embeddings]"',
+].join('\n');
 
 const describe = (error: unknown) =>
   (error instanceof ApiError && error.details.length ? `${error.message} ${error.details.join('; ')}` : error instanceof Error ? error.message : String(error));
@@ -176,7 +180,7 @@ export function New({ hub }: { hub: Hub }) {
           This site is a read-only benchmark and evidence browser. There are no accounts, hosted uploads, or remote key pulls.
         </p>
         <p>
-          Install the package from <a href="https://github.com/ulukaya/platoskey" rel="noreferrer noopener" target="_blank">GitHub</a> to fit, verify, or reproduce keys locally:
+          Clone the repository from <a href="https://github.com/ulukaya/platoskey" rel="noreferrer noopener" target="_blank">GitHub</a> (which includes the committed SciFact exemplar card and all 54 evidence logs) and install with the <span className="mono">[embeddings]</span> or <span className="mono">[llm]</span> extra to verify or reproduce locally:
         </p>
         <CopyBlock text={LOCAL_INSTALL} />
       </>

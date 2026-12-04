@@ -14,3 +14,4 @@ registry/cards/*.safetensors
 *.egg-info/
 dist/
 build/
+.wrangler/

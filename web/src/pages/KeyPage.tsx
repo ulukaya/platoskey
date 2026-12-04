@@ -28,15 +28,20 @@ const evidenceLabels: Record<string, string> = {
   'summary.json': 'run summary',
 };
 
+const REPO_URL = 'https://github.com/ulukaya/platoskey';
+
 /** Files behind the card's numbers, published with the site by scripts/sync-registry.mjs. */
-function Evidence({ slug }: { slug: string }) {
+function Evidence({ slug, name, isStatic }: { slug: string; name: string; isStatic: boolean }) {
   const files = (evidence as Record<string, string[]>)[slug];
   if (!files?.length) return null;
   return (
-    <div><dt>Evidence</dt><dd>
+    <div><dt>{isStatic ? 'Seed-0 evidence' : 'Evidence'}</dt><dd>
       {files.map((file, index) => (
         <span key={file}>{index > 0 && ' · '}<a href={`/evidence/${slug}/${file}`} download>{evidenceLabels[file] ?? file}</a></span>
       ))}
+      {isStatic && (
+        <span> · <ExternalLink url={`${REPO_URL}/tree/main/registry/evidence/${name}`}>all 3 seeds on GitHub</ExternalLink></span>
+      )}
     </dd></div>
   );
 }
@@ -74,7 +79,7 @@ function Source({ item, isStatic }: { item: KeyRow; isStatic: boolean }) {
   if (isStatic) {
     if (item.name === COMMITTED_KEY_NAME) return <>Committed in <span className="mono">registry/cards/</span></>;
     if (isGemmaKey(item.card)) return <>Weights withheld (Gemma Terms of Use); evidence published</>;
-    return <>Evidence published; rebuild locally with <span className="mono">scripts/run_day1_benchmarks.sh</span></>;
+    return <>Evidence published (weights not tracked in git; rebuild locally into <span className="mono">artifacts/runs/</span>)</>;
   }
   if (!url) return <>Not hosted yet</>;
   if (item.hosted) return <>Hosted · <span className="mono">{new URL(url).host}</span></>;
@@ -91,17 +96,20 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
   if (result.state === 'loading') return <Status>Loading…</Status>;
   if (result.state === 'error') return <Status tone="error">Could not load this key: {result.message}</Status>;
   const item = result.data;
+  const isStatic = hub.mode === 'static';
   if (!item) {
     return (
       <>
         <h1 className="mono">{owner}/{name}</h1>
-        <p>No published key has this name. <a href="/">Browse keys</a> or <a href="/requests">request it</a>.</p>
+        <p>
+          No published key has this name. <a href="/">Browse keys</a>
+          {isStatic ? <> or <a href="/requests">browse reports from elsewhere</a></> : <> or <a href="/requests">request it</a></>}.
+        </p>
       </>
     );
   }
 
   const { card } = item;
-  const isStatic = hub.mode === 'static';
   const gemmaWithheld = isStatic && isGemmaKey(card);
   const committedLocal = isStatic && item.name === COMMITTED_KEY_NAME;
   const cardUrl = hub.cardUrl(item.owner, item.name);
@@ -123,16 +131,19 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
             <p className="muted">
               Weights (<span className="mono">.safetensors</span>) are withheld pending Gemma Terms of Use review. The Key Card and per-example evidence logs are published below.
             </p>
-          ) : (
+          ) : committedLocal ? (
             <>
               <CopyBlock text={localVerifyCommand(item.name)} />
               <CopyBlock text={localUsageSnippet(item.name, card)} label="Python" />
-              {!committedLocal && (
-                <p className="muted">
-                  This repository commits weights for the SciFact exemplar; rebuild this key locally with <span className="mono">SEEDS=0 scripts/run_day1_benchmarks.sh</span> (or inspect the committed evidence below).
-                </p>
-              )}
             </>
+          ) : (
+            <p className="muted">
+              Weights (<span className="mono">.safetensors</span>) are not checked into git — only the{' '}
+              <a href={`/${item.owner}/${COMMITTED_KEY_NAME}`}>SciFact exemplar</a> ships committed weights for one-command verification on a fresh clone.
+              Inspect this card's seed-0 evidence below, browse all 3 seeds in{' '}
+              <ExternalLink url={`${REPO_URL}/tree/main/registry/evidence/${item.name}`}>GitHub</ExternalLink>, or refit locally into{' '}
+              <span className="mono">artifacts/runs/</span> from the pinned Hugging Face revisions.
+            </p>
           )
         ) : (
           <>
@@ -159,7 +170,7 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
             . <a href="/docs#reproduced">What this means</a>
           </p>
         ) : <p className="muted">No independent reproductions yet. <a href="/docs#reproduced">What counts</a></p>)}
-        {harnessOf(card) && !gemmaWithheld && (
+        {harnessOf(card) && (!isStatic || committedLocal) && (
           <>
             <CopyBlock text={isStatic ? localReproduceCommand(item.name) : reproduceCommand(item.owner, item.name)} />
             <p className="muted">
@@ -167,6 +178,14 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
               lands in its 95% interval.{!isStatic && <> Add <span className="mono">--attest</span> to report it.</>}
             </p>
           </>
+        )}
+        {isStatic && !committedLocal && !gemmaWithheld && (
+          <p className="muted">
+            All 3 seeds of per-example logs are committed under <span className="mono">registry/evidence/{item.name}/</span>.
+            To reproduce from scratch, install the{' '}
+            <span className="mono">{item.track === 'llm' ? 'llm' : 'embeddings'}</span> extras and refit into{' '}
+            <span className="mono">artifacts/runs/</span> using the pinned model revisions in the Key Card below.
+          </p>
         )}
         {gemmaWithheld && (
           <p className="muted">
@@ -195,7 +214,7 @@ export function KeyPage({ hub, owner, name }: { hub: Hub; owner: string; name: s
             {!item.hosted && item.artifact_url && <span className="muted"> · indexed by @{item.owner}</span>}
           </dd></div>
           {!isStatic && <div><dt>Lookups</dt><dd className="mono" title="Times the CLI resolved this key. A lookup is not a completed download.">{formatCount(item.pulls)}</dd></div>}
-          <Evidence slug={`${item.owner}/${item.name}`} />
+          <Evidence slug={`${item.owner}/${item.name}`} name={item.name} isStatic={isStatic} />
         </dl>
       </section>
 

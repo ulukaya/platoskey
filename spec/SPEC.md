@@ -86,9 +86,9 @@ A transposed `W`, a missing mean, a wrong scale or a swapped normalisation order
 
 ## 5. Verification
 
-`platoskey verify <card>` passes when the card validates against the schema, the weights file has the card's SHA-256, and the fixture passes. `platoskey pull` does the same before anything is written to the local cache.
+`platoskey verify <card>` passes when the card validates against the schema, the weights file has the card's SHA-256, and the fixture passes. When configured against a self-hosted hub (`--hub` / `PLATOSKEY_HUB_URL`), `platoskey pull` does the same before anything is written to the local cache.
 
-`status` says who stands behind the evaluation: `verified_original` (the publisher ran it and published the per-example evidence), `verified_reproduced` (someone else repeated it), `author_reported` (a number quoted from its author), `failed_or_limited` (a documented failure). The hub ignores self-declared `verified_*` on pushed cards and derives trust from attestations.
+`status` says who stands behind the evaluation: `verified_original` (the publisher ran it and published the per-example evidence), `verified_reproduced` (someone else repeated it), `author_reported` (a number quoted from its author), `failed_or_limited` (a documented failure). A self-hosted hub ignores self-declared `verified_*` on pushed cards and derives trust from attestations.
 
 ## 6. Evaluation block
 
@@ -97,7 +97,7 @@ A transposed `W`, a missing mean, a wrong scale or a swapped normalisation order
   - the **reference**, the same operation done without a cross-model map: `self_swap` for `donor_to_recipient_patch` (the recipient patched with its own state for the same fact, at the same layer), `old_native` for `query_to_old_index`, `new_native` for `doc_to_new_index`. A key is read as a share of its reference. The reference is measured, not a ceiling: a mapped donor state can do better than the recipient's own state at an early layer.
   - **controls**, what is left without the right map: `shuffled_control` (fit on shuffled pairs), `random_orthogonal`, `mean_key`, `unpatched`.
 - `failure_modes`: where the author saw the key break. An empty list is a claim, not a default.
-- `repro_command` is informational. The hub drops it, and no tool executes it.
+- `repro_command` is informational. A self-hosted hub drops it, and no tool executes it.
 
 ### Cards that can be re-run
 

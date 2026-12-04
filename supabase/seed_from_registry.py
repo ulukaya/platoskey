@@ -161,7 +161,8 @@ def main() -> int:
     parser.add_argument("--owner", default="platoskey", help="GitHub handle that will own the seeded keys and requests")
     parser.add_argument("--weights-dir", type=Path, action="append", default=None,
                         help="where to look for weights (default: registry/cards and artifacts/runs/*)")
-    parser.add_argument("--download-origin", default="https://dl.platoskey.dev")
+    parser.add_argument("--download-origin", default="https://dl.example.com",
+                        help="placeholder origin for your self-hosted R2 public bucket")
     parser.add_argument("--public-bucket", default="platoskey-public", help="R2 bucket name, used in the printed upload commands")
     parser.add_argument("--dry-run", action="store_true", help="print the plan; change nothing")
     args = parser.parse_args()

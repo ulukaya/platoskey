@@ -32,13 +32,13 @@ function App() {
   useEffect(() => {
     hubReady.then(setHub, (error: unknown) => setFailure(error instanceof Error ? error.message : String(error)));
   }, []);
+  const isStatic = hub?.mode === 'static';
   useEffect(() => {
-    if (route.page === 'home') document.title = "Plato's Key · keys between models";
+    if (route.page === 'home') document.title = isStatic ? "Plato's Key · benchmark & evidence browser" : "Plato's Key · keys between models";
     if (route.page === 'missing') document.title = "Not found · Plato's Key";
-  }, [route.page]);
+  }, [route.page, isStatic]);
 
   const current = (page: string) => (route.page === page ? 'page' : undefined);
-  const isStatic = hub?.mode === 'static';
   return (
     <>
       <a className="skip-link" href="#content">Skip to content</a>

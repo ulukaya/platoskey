@@ -4,7 +4,7 @@
   "track": "embeddings",
   "status": "author_reported",
   "title": "Allison Stack Study: 354 Cross-Domain Embedding Migration Runs",
-  "summary": "Repository and Hugging Face results set: about 1 million passages embedded with 6 models, linear translators between all 30 ordered pairs (Procrustes, least-squares when dimensions differ, ridge), 354 logged evaluations including cross-domain BEIR sets. Reports that translation keeps 85–100% of search quality for most pairs, that 50 to 100 of the operator's own documents embedded by both models are enough to fit it, and that mismatched query/document prefixes are the main failure.",
+  "summary": "Repository and Hugging Face results set: about 1 million passages embedded with 6 models, linear translators between all 30 ordered pairs (Procrustes, least-squares when dimensions differ, ridge), 354 logged evaluations including cross-domain BEIR sets. Reports that translation keeps 85–100% of search quality for most pairs and that mismatched query/document prefixes are the main failure. In their few-shot curve (fewshot_curve.py), Procrustes is fit on the selected documents plus all 500 paired query embeddings, then evaluated on those mapped queries against held-out target documents.",
   "direction": "doc_to_new_index",
   "regime": "out_of_domain",
   "donor": {

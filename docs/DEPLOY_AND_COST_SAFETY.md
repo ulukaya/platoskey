@@ -1,6 +1,8 @@
 # Deploy and cost safety
 
-How to take the hub live on Supabase + Cloudflare, and what keeps the bill at the
+> **Note:** This runbook covers the optional self-hosted hub backend (`web/functions/` + `supabase/`), which is **not deployed** for the static benchmark site at `https://platoskey.ulukaya.dev`. Any references below to `platoskey.dev` or `dl.platoskey.dev` are placeholders for your own self-hosted domain, not live services.
+
+How to take a self-hosted hub live on Supabase + Cloudflare, and what keeps the bill at the
 Workers Paid fee ($5/month) even under abuse. Work top to bottom; each step ends with a
 check.
 

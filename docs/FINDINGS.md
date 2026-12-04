@@ -141,7 +141,7 @@ The same-facts comparison of section 3, repeated on every seed (exact McNemar p 
 | qwen2.5-1.5b → qwen2.5-0.5b | `qwen2.5-1.5b-to-0.5b-base` vs `qwen2.5-1.5b-to-0.5b-it-raw` | 0.526, 0.206, 0.069 |
 | qwen2.5-1.5b → qwen2.5-0.5b | `qwen2.5-1.5b-to-0.5b-base` vs `qwen2.5-1.5b-to-0.5b-it-chat` | 0.006, 0.497, 0.130 |
 | qwen2.5-1.5b → qwen2.5-0.5b | `qwen2.5-1.5b-to-0.5b-it-raw` vs `qwen2.5-1.5b-to-0.5b-it-chat` | < 0.001, 0.016, 0.003 |
-| smollm2-1.7b → qwen2.5-1.5b | `smollm2-1.7b-to-qwen2.5-1.5b-base` vs `smollm2-1.7b-to-qwen2.5-1.5b-it` | 0.013, 0.014, 0.001 |
+| smollm2-1.7b → qwen2.5-1.5b | `smollm2-1.7b-to-qwen2.5-1.5b-base` vs `smollm2-1.7b-to-qwen2.5-1.5b-it` | 0.013, 0.014, < 0.001 |
 
 7 of 15 (comparison, seed) pairs differ at p < 0.05.
 
@@ -149,12 +149,12 @@ The same-facts comparison of section 3, repeated on every seed (exact McNemar p 
 
 - Transfer (seed 0, 272 to 823 held-out test pairs per run) ranges from 35.4% to 58.8% and self-swap from 32.8% to 58.8%; the highest control in any run is 10.4%.
 - Scale: the published norm-ratio scale scores higher than least-squares (at layers selected for norm-ratio) in 8 of 8 seed-0 runs (by 0.1 to 2.9 points; across all 24 (run, seed) evaluations, 22 of 24).
-- Calibration facts: fitting on every training fact scores higher than fitting on the jointly recalled ones in 7 of 8 seed-0 runs (by -0.4 to 14.7 points; across all 24 (run, seed) evaluations, 20 of 24).
+- Calibration facts: fitting on every training fact scores higher than fitting on the jointly recalled ones in 7 of 8 seed-0 runs (by -0.4 to 14.7 points; across all 24 (run, seed) evaluations, 20 of 24) (jointly recalled training facts: 400–1,295 on seed 0, 400–1,302 across all 24 evals; all training facts: 9,844–9,913 on seed 0, 9,844–10,010 across all 24 evals).
 - Transfer above self-swap: 2 of 8 runs; in 0 of them self-swap lies below the transfer confidence interval.
   - `qwen2.5-1.5b-base-to-it`: on validation, self-swap at the selected recipient layer is 60.2% against 61.0% at its best layer; transfer is above self-swap in 3 of 3 seeds.
   - `qwen2.5-1.5b-to-0.5b-it-raw`: on validation, self-swap at the selected recipient layer is 38.0% against 42.8% at its best layer; transfer is above self-swap in 1 of 3 seeds.
 - Seeds: across all 24 evaluations transfer ranges from 35.0% to 59.8%; within a run transfer varies by 0.8 to 7.4 points, and the selected layer pair differs between seeds in 8 of 8 runs.
-- Misses: the mapped donor state recovers 18.9% to 34.1% of the facts the recipient misses; the highest control is 6.0%.
+- Misses: on seed 0, the mapped donor state recovers 18.9% to 34.1% of the facts the recipient misses; the highest control is 6.0%. Across all 24 (run, seed) evaluations, miss recovery ranges from 18.8% to 41.9%; the highest control is 7.5%.
 - Layer selection: in 8 of 8 runs more than one grid cell is within one standard error of the selected one; 1 of 8 selections sit on the edge of the searched range.
 - Regime and layers: the within-1-SE layer ranges overlap on both sides in 5 of 5 same-pair comparisons.
 - Regime and transfer: 3 of 5 same-pair comparisons differ at p < 0.05 (exact McNemar, not corrected for multiple comparisons); in 3 of those 3 the higher run is the instruct pair under the chat template.
@@ -255,6 +255,7 @@ Each seed draws its own calibration sample and hold-out; the test queries are th
 - Evaluation queries: mteb/nfcorpus (323), mteb/scifact (300); shuffled-control nDCG@10 ranges from 0.000 to 0.008.
 - Seed-0 retention with out-of-domain calibration (4,500 fit / 5,000 sampled) ranges from 48% to 73%; with own-index calibration (900 fit / 1,000 sampled), from 75% to 89% (a gain of 7.4 to 41.2 percentage points). Own-index retains more in 5 of 5 configurations.
 - At matched n = 500 fit texts (seed 0), own-index calibration still scores higher than out-of-domain in 5 of 5 configurations.
+- At n = 100 own-index documents only (seed 0, zero queries in fit), retention ranges from 21.9% to 39.3% (22% to 39%).
 - Across all 3 calibration draws (same test queries), own-index calibration scores higher than out-of-domain in 15 of 15 cases (own-index retention 73% to 89%; out-of-domain 48% to 73%).
 - On seed 0, the fixed direction rule publishes the better test-query variant at 31 of 40 (card, size) points; label-free hold-out reciprocal rank picks right at 24 of 40 (wrong at 16 of 40), which is why it is not used. Across all 3 seeds, the direction rule is right at 92 of 120 (card, size, seed) points versus 67 of 120 for hold-out reciprocal rank.
 - Own-index query runs where keeping the target mean beat dropping it at n = 900: `bge-base-to-e5-large-query-nfcorpus-index` (3/3 seeds), `bge-base-to-e5-large-query-scifact-index` (3/3 seeds), `bge-base-to-minilm-query-scifact-index` (1/3 seeds), `qwen3-0.6b-to-e5-large-query-scifact-index` (1/3 seeds).

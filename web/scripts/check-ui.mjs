@@ -134,22 +134,24 @@ try {
     await context.close();
   }
 
-  // Key pages: every key in the snapshot. In static mode, a copy box may hold only text
-  // built from the validated card name and integers: local verify, local load_key usage,
-  // and local reproduce. Never pull, never --attest, never bare pip install platoskey.
+  // Key pages: every key in the snapshot. In static mode, ONLY the committed SciFact exemplar
+  // offers local verify, load_key usage, and reproduce copy boxes (built strictly from the
+  // validated card name and integers). All other 17 keys have 0 copy boxes because their
+  // weights are either withheld (Gemma-2) or not tracked in git. Never pull, never --attest,
+  // never bare pip install platoskey.
+  const COMMITTED_EXEMPLAR = 'bge-base-to-minilm-query-scifact-index';
   const namePattern = '[a-z0-9][a-z0-9._-]{2,63}';
   const allowedCommand = new RegExp(`^(?:platoskey (?:verify|reproduce) registry/cards/${namePattern}\\.card\\.json`
     + `|from platoskey import load_key\\nkey = load_key\\("registry/cards/${namePattern}\\.card\\.json"\\)\\n[a-z_]+ = key\\.apply\\([a-z_]+\\)  # [a-z0-9 ,()>?-]+)$`);
-  const isGemma = (key) => (key.card.donor.license ?? '').toLowerCase() === 'gemma' || (key.card.recipient.license ?? '').toLowerCase() === 'gemma';
-  const generated = (key) => (isGemma(key) ? [] : [
+  const generated = (key) => (key.name !== COMMITTED_EXEMPLAR ? [] : [
     `platoskey verify registry/cards/${key.name}.card.json`,
     `from platoskey import load_key\nkey = load_key("registry/cards/${key.name}.card.json")\n`,
     ...(key.card.evaluation.secondary_metrics?.['protocol.harness'] ? [`platoskey reproduce registry/cards/${key.name}.card.json`] : []),
   ]);
-  for (const [index, key] of snapshot.keys.entries()) {
+  for (const key of snapshot.keys) {
     const path = `/${key.owner}/${key.name}`;
-    if (index > 0) {
-      // Full checks on the first key; the copy-box rule on every key.
+    if (key.name !== COMMITTED_EXEMPLAR) {
+      // Full layout checks on the committed exemplar; copy-box and no-dead-command rules on every other key.
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const page = await context.newPage();
       await page.goto(origin + path, { waitUntil: 'networkidle' });
